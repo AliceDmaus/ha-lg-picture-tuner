@@ -3,7 +3,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(sys.argv[1])
-GERMAN = (Path(__file__).resolve().parent / "deutsch.js").read_text(encoding="utf-8")
+HERE = Path(__file__).resolve().parent
+GERMAN = (HERE / "deutsch.js").read_text(encoding="utf-8")
+INPUTS = (HERE / "inputs.js").read_text(encoding="utf-8")
 PATCHES = {
     "server.py": [
         # Ingress shows the page in a frame on the same origin.
@@ -11,6 +13,9 @@ PATCHES = {
         # Only the Supervisor (Ingress) and the container itself may connect. This replaces the check of the host name.
         ('if allowed_host(self.headers.get("Host"), hosts):',
          'if self.client_address[0] in ("172.30.32.2", "127.0.0.1"):'),
+        ('                "/api/action":',
+         '                "/api/input": lambda: home.app(tv).set_input(body.get("id"), body.get("icon"), body.get("label")),\n'
+         '                "/api/action":'),
     ],
     # Without the signature the TV refuses to tell its firmware version (401). The model and picture settings still work.
     "tv.py": [
@@ -21,6 +26,51 @@ PATCHES = {
          "            if type(e).__name__ != \"PyLGTVCmdError\":\n"
          "                raise\n"
          "            software = {}\n"),
+        # Icon and name of the HDMI inputs. The TV refuses the direct request, so it goes the way of the picture settings.
+        ('        if not isinstance(app, Exception):\n            s["now"]',
+         '        if isinstance(inputs, list):\n'
+         '            s["inputs"] = [input_row(i) for i in inputs if str(i.get("id")).startswith("HDMI_")]\n'
+         '        if not isinstance(app, Exception):\n            s["now"]'),
+        ("    def set_sound_mode(self, mode):\n",
+         "    def inputs(self):\n"
+         "        rows = self.run(self._ask(lambda c: c.get_inputs()))\n"
+         '        return [input_row(i) for i in rows if str(i.get("id")).startswith("HDMI_")]\n\n'
+         "    def set_input(self, id, icon, label):\n"
+         "        self.run(self._ask(lambda c: c.set_device_info_luna(id, icon or id, label)))\n\n"
+         "    def set_sound_mode(self, mode):\n"),
+        ("def input_key(app):\n",
+         "def input_row(i):\n"
+         '    """An HDMI input\'s name and icon; no icon is the standard one."""\n'
+         '    icon = str(i.get("icon") or "").rsplit("/", 1)[-1].rsplit(".", 1)[0]\n'
+         '    return {"id": i["id"], "label": i.get("label") or "", "icon": "" if icon.upper().startswith("HDMI") else icon}\n\n\n'
+         "def input_key(app):\n"),
+    ],
+    "app.py": [
+        ("    def _slot(self, picture):\n",
+         "    def set_input(self, id, icon, label):\n"
+         '        """Changes the icon and name of an HDMI input. The icon \\"pc\\" is the TV\'s PC mode."""\n'
+         "        if icon not in INPUT_ICONS:\n"
+         '            raise ValueError("unknown icon")\n'
+         "        if not isinstance(label, str) or not 0 < len(label.strip()) <= 30:\n"
+         '            raise ValueError("a name is text of 1 to 30 characters")\n'
+         '        want = {"id": id, "label": label.strip(), "icon": icon}\n'
+         "        with self._changing:\n"
+         '            if id not in [i["id"] for i in self.tv.inputs()]:\n'
+         '                raise ValueError("unknown input")\n'
+         '            self.tv.set_input(id, icon, want["label"])\n'
+         "            now = self._wait(lambda inputs: want in inputs, self.tv.inputs)\n"
+         '        return {"refused": [] if want in now else [id]}\n\n'
+         "    def _slot(self, picture):\n"),
+        ("MAX_NAME = 40\n",
+         'MAX_NAME = 40\nINPUT_ICONS = ("", "pc", "gameconsole", "streamingbox", "settopbox", "satellite", "bluray", "dvd", "hometheater",\n'
+         '               "camera", "mobile")\n'),
+    ],
+    # The pretend TV of --demo can do it too.
+    "fake_tv.py": [
+        ("    async def get_inputs(self): return INPUTS\n",
+         "    async def get_inputs(self): return INPUTS\n"
+         "    async def set_device_info_luna(self, id, icon, label):\n"
+         '        next(i for i in INPUTS if i["id"] == id).update(icon=f"http://tv/{icon}.png", label=label)\n'),
     ],
     # Ingress serves the page under a sub-path, hence relative paths.
     "web/index.html": [
@@ -32,6 +82,14 @@ PATCHES = {
         ("const I18N = {\n", "const I18N = {\n" + GERMAN),
         ('<button type="button" data-lang="ru">RU</button>',
          '<button type="button" data-lang="de">DE</button><button type="button" data-lang="ru">RU</button>'),
+        # The card with the HDMI inputs, from inputs.js.
+        ('  <div id="aboutBox" hidden>',
+         '  <div id="inputsBox" hidden><h2 data-i18n="inputs"></h2><div class="card" id="inputs"></div></div>\n'
+         '  <div id="aboutBox" hidden>'),
+        ("const LANG_KEY = 'tv-lang';\n", INPUTS + "const LANG_KEY = 'tv-lang';\n"),
+        ("  tvs = s.tvs; tv = s.tv;\n", "  tvs = s.tvs; tv = s.tv; inputs = s.inputs;\n"),
+        ("  $('#aboutBox').hidden = true;\n", "  $('#aboutBox').hidden = $('#inputsBox').hidden = true;\n"),
+        ("function renderAbout() {\n", "function renderAbout() {\n  renderInputs();\n"),
     ],
 }
 for name, changes in PATCHES.items():
