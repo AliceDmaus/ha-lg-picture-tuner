@@ -1,5 +1,5 @@
 name: LG Picture Tuner
-version: "2026.12.22.4"
+version: "2026.12.22.5"
 slug: picture_tuner
 description: Picture settings of LG OLED (webOS) TVs in the Home Assistant sidebar
 url: https://github.com/AliceDmaus/ha-lg-picture-tuner

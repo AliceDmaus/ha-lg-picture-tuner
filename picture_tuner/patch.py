@@ -53,13 +53,19 @@ PATCHES = {
          '    mode = picture.get("pictureMode")\n'
          '    game = next((g for kind, g in (("sdr", "game"), ("hdr", "hdrGame")) if mode in schema.PICTURE_MODES[kind]), mode)\n'
          '    return {**picture, "pictureMode": game}\n\n\n'
+         "def pc_mode(model, mode):\n"
+         '    """The better picture mode for PC games, or None. On the G3 and G4 Filmmaker is brighter than the game mode, and\n'
+         '    HGIG works there too when it is set from outside the TV\'s menu."""\n'
+         '    best = {"sdr": "filmMaker", "hdr": "hdrFilmMaker"}.get(schema.signal(mode or ""))\n'
+         '    return best if model in ("G3", "G4") and mode and mode != best else None\n\n\n'
          "def advice(profile, picture):\n"),
     ],
     "app.py": [
         ('            s["advice"] = {"values": recommend.advice(self.profile, picture), "undo": bool(self.undo.values(key))}\n',
          '            pc = is_pc(s["now"]["key"], s.get("inputs") or [])\n'
          "            guide = recommend.for_pc(picture) if pc else picture\n"
-         '            s["advice"] = {"values": recommend.advice(self.profile, guide), "undo": bool(self.undo.values(key)), "pc": pc}\n'),
+         '            s["advice"] = {"values": recommend.advice(self.profile, guide), "undo": bool(self.undo.values(key)), "pc": pc,\n'
+         '                           "mode": recommend.pc_mode(self.model, picture.get("pictureMode")) if pc else None}\n'),
         ("            diff = recommend.differences(self.profile, picture)\n",
          "            pc = is_pc(input_key(self.tv.app()), self.tv.inputs())\n"
          "            diff = recommend.differences(self.profile, recommend.for_pc(picture) if pc else picture)\n"),
@@ -114,6 +120,18 @@ PATCHES = {
         ("  if (!model?.key) $('#advice span').textContent = T.ui.modelNeeded;\n",
          "  if (advice?.pc) $('#advice span').textContent = T.ui.pcGames + ': ' + $('#advice span').textContent;\n"
          "  if (!model?.key) $('#advice span').textContent = T.ui.modelNeeded;\n"),
+        ("  $('#advice').hidden = !n && !advice?.undo && !!model?.key;\n",
+         "  const mode = advice?.mode;\n"
+         "  for (const hint of document.querySelectorAll('label[data-key=pictureMode] .advised')) {\n"
+         "    hint.hidden = !mode;\n"
+         "    if (mode) hint.textContent = T.ui.advised + optionName('pictureMode', mode);\n"
+         "  }\n"
+         "  $('#bestMode').hidden = !mode;\n"
+         "  if (mode) $('#bestMode').textContent = T.ui.switchTo.replace('%', optionName('pictureMode', mode));\n"
+         "  $('#bestMode').onclick = () => change('pictureMode', mode, $('label[data-key=pictureMode]').closest('.row'));\n"
+         "  $('#advice').hidden = !n && !mode && !advice?.undo && !!model?.key;\n"),
+        ('<button type="button" id="apply"></button>',
+         '<button type="button" id="bestMode" hidden></button><button type="button" id="apply"></button>'),
         ("function renderAbout() {\n", "function renderAbout() {\n  renderInputs();\n"),
     ],
 }
