@@ -9,6 +9,7 @@ This repository only packages it. All the real work is in the original project, 
 - **Runs in Home Assistant** behind its login (Ingress), for admins only. No open port.
 - **Pairs with newer LG firmware.** Current firmware rejects the signature that many LG tools send (`403 Pairing rejected: blacklisted certificate detected`), so no request ever shows up on the TV. Here the signature is left out and you grant the permissions on the TV yourself.
 - **HDMI inputs:** change the icon and name of each input. The icon "PC" turns on the TV's PC mode, for full color resolution (chroma 4:4:4) on a computer.
+- **Advice for PC games:** on an input with the icon "PC" the page shows the advice for games in every picture mode, for example HGIG in HDR instead of tone mapping off.
 - **German translation**, next to English and Russian.
 
 The version is pinned: the app downloads one fixed commit of the original while it is built.

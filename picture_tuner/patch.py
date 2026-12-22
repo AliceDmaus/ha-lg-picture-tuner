@@ -45,7 +45,29 @@ PATCHES = {
          '    return {"id": i["id"], "label": i.get("label") or "", "icon": "" if icon.upper().startswith("HDMI") else icon}\n\n\n'
          "def input_key(app):\n"),
     ],
+    # An input with the icon "PC" gets the advice for games in every picture mode: the one for films turns HGIG off.
+    "recommend.py": [
+        ("def advice(profile, picture):\n",
+         "def for_pc(picture):\n"
+         '    """The picture settings as if the game mode of the same kind of signal were on. Dolby Vision has no such advice."""\n'
+         '    mode = picture.get("pictureMode")\n'
+         '    game = next((g for kind, g in (("sdr", "game"), ("hdr", "hdrGame")) if mode in schema.PICTURE_MODES[kind]), mode)\n'
+         '    return {**picture, "pictureMode": game}\n\n\n'
+         "def advice(profile, picture):\n"),
+    ],
     "app.py": [
+        ('            s["advice"] = {"values": recommend.advice(self.profile, picture), "undo": bool(self.undo.values(key))}\n',
+         '            pc = is_pc(s["now"]["key"], s.get("inputs") or [])\n'
+         "            guide = recommend.for_pc(picture) if pc else picture\n"
+         '            s["advice"] = {"values": recommend.advice(self.profile, guide), "undo": bool(self.undo.values(key)), "pc": pc}\n'),
+        ("            diff = recommend.differences(self.profile, picture)\n",
+         "            pc = is_pc(input_key(self.tv.app()), self.tv.inputs())\n"
+         "            diff = recommend.differences(self.profile, recommend.for_pc(picture) if pc else picture)\n"),
+        ("class App:\n",
+         "def is_pc(key, inputs):\n"
+         '    """Whether "hdmi1" is an input with the icon "PC"."""\n'
+         '    return any(i["icon"] == "pc" and i["id"].replace("_", "").lower() == key for i in inputs)\n\n\n'
+         "class App:\n"),
         ("    def _slot(self, picture):\n",
          "    def set_input(self, id, icon, label):\n"
          '        """Changes the icon and name of an HDMI input. The icon \\"pc\\" is the TV\'s PC mode."""\n'
@@ -89,6 +111,9 @@ PATCHES = {
         ("const LANG_KEY = 'tv-lang';\n", INPUTS + "const LANG_KEY = 'tv-lang';\n"),
         ("  tvs = s.tvs; tv = s.tv;\n", "  tvs = s.tvs; tv = s.tv; inputs = s.inputs;\n"),
         ("  $('#aboutBox').hidden = true;\n", "  $('#aboutBox').hidden = $('#inputsBox').hidden = true;\n"),
+        ("  if (!model?.key) $('#advice span').textContent = T.ui.modelNeeded;\n",
+         "  if (advice?.pc) $('#advice span').textContent = T.ui.pcGames + ': ' + $('#advice span').textContent;\n"
+         "  if (!model?.key) $('#advice span').textContent = T.ui.modelNeeded;\n"),
         ("function renderAbout() {\n", "function renderAbout() {\n  renderInputs();\n"),
     ],
 }
