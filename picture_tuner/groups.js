@@ -1,0 +1,22 @@
+// The picture settings in groups, in the order of the TV's own menu (Picture > Advanced Settings, seen on a G3).
+Object.assign(I18N.en.ui, { groupBrightness: 'Brightness', groupColor: 'Color', groupClarity: 'Clarity', groupOther: 'More' });
+Object.assign(I18N.de.ui, { groupBrightness: 'Helligkeit', groupColor: 'Farbe', groupClarity: 'Klarheit', groupOther: 'Weitere' });
+const GROUPS = {
+  groupBrightness: ['backlight', 'contrast', 'brightness', 'dynamicContrast', 'hdrDynamicToneMapping', 'peakBrightness', 'gamma'],
+  groupColor: ['color', 'tint', 'colorGamut', 'colorTemperature'],
+  groupClarity: ['sharpness', 'superResolution', 'noiseReduction', 'mpegNoiseReduction', 'smoothGradation', 'realCinema', 'truMotionMode'],
+};
+
+/** A heading and a card per group. What no group names comes last, so a new setting is never lost. The room buttons set the brightness. */
+function groupCards(rows) {
+  const left = new Map(rows), out = [];
+  const card = (title, list) => list.length && out.push(el('h2', { textContent: T.ui[title] }), el('div', { className:'card' }, ...list));
+  for (const [title, keys] of Object.entries(GROUPS)) {
+    const mine = keys.filter(k => left.has(k)).map(k => left.get(k));
+    keys.forEach(k => left.delete(k));
+    card(title, title === 'groupBrightness' && room ? [roomRow(), ...mine] : mine);
+  }
+  card('groupOther', [...left.values()]);
+  return out;
+}
+

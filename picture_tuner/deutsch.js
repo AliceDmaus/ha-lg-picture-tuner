@@ -25,15 +25,15 @@
       Es sind Vorschläge, keine Regeln: Stell es so ein, wie es dir gefällt.`,
     labels: {
       pictureMode: ['Bildmodus'], soundMode: ['Tonmodus'],
-      backlight: ['OLED-Pixelhelligkeit', 'wie hell die Pixel leuchten'], contrast: ['Kontrast'],
-      brightness: ['Helligkeit', 'Schwarzwert'], color: ['Farbe', 'Sättigung'], tint: ['Farbton'],
-      sharpness: ['Schärfe'], colorTemperature: ['Farbtemperatur', 'Minus ist wärmer, Plus ist kühler'],
-      gamma: ['Gamma'], colorGamut: ['Farbraum'], dynamicContrast: ['Dynamischer Kontrast'],
-      dynamicColor: ['Dynamische Farbe'], peakBrightness: ['Spitzenhelligkeit'],
+      backlight: ['Helligkeit der OLED-Pixel', 'wie hell die Pixel leuchten'], contrast: ['Kontrast anpassen'],
+      brightness: ['Schwarzwert', 'wie hell Schwarz ist'], color: ['Farbtiefe', 'Sättigung'], tint: ['Farbton'],
+      sharpness: ['Schärfe anpassen'], colorTemperature: ['Farbtemperatur', 'Minus ist wärmer, Plus ist kühler'],
+      gamma: ['Gamma'], colorGamut: ['Farbumfang'], dynamicContrast: ['Automatischer Dynamischer Kontrast'],
+      dynamicColor: ['Dynamische Farbe'], peakBrightness: ['Größte Helligkeit'],
       hdrDynamicToneMapping: ['HDR Dynamic Tone Mapping', 'dynamische Helligkeitsanpassung'], noiseReduction: ['Rauschunterdrückung'],
-      mpegNoiseReduction: ['MPEG-Rauschunterdrückung'], smoothGradation: ['Weiche Abstufung'],
-      superResolution: ['Super Resolution'], realCinema: ['Real Cinema', 'richtige Bildrate für Filme'],
-      truMotionMode: ['TruMotion', 'Bewegungsglättung'],
+      mpegNoiseReduction: ['MPEG-Rauschunterdrückung'], smoothGradation: ['Glatte Abstufung'],
+      superResolution: ['Super Resolution'], realCinema: ['Echtes Kino', 'richtige Bildrate für Filme'],
+      truMotionMode: ['TruMotion', 'glättet Bewegung'],
       motionEyeCare: ['Augenschonung'], energySaving: ['Energie sparen', 'Auto folgt dem Lichtsensor'],
     },
     options: { off:'Aus', on:'Ein', low:'Niedrig', medium:'Mittel', high:'Hoch', auto:'Auto',
@@ -45,8 +45,8 @@
       soundMode: { aiSoundPlus:'AI Sound', standard:'Standard', movie:'Kino', clearVoice:'Klare Stimme', music:'Musik',
         sports:'Sport', game:'Spieloptimierung', news:'Nachrichten' },
       gamma: { low:'1.9', medium:'2.2', mediumHavingLevel:'2.2', high1:'2.4', high2:'BT.1886' },
-      colorGamut: { auto:'Automatisch', extended:'Erweitert', wide:'Breit', native:'Nativ', dynamic:'Dynamisch', srgb:'sRGB' },
-      truMotionMode: { cinemaClear:'Cinematic', clear:'Klar', natural:'Natürlich', smooth:'Weich', user:'Benutzer' },
+      colorGamut: { auto:'Automatisch', extended:'Erweitert', wide:'Breit', native:'Ursprünglich', dynamic:'Dynamisch', srgb:'sRGB' },
+      truMotionMode: { cinemaClear:'Filmische Bewegung', clear:'Klar', natural:'Natürlich', smooth:'Glatte Bewegung', user:'Nutzerauswahl' },
     },
     soundOutputs: { tv_speaker:'TV-Lautsprecher', external_arc:'HDMI ARC', external_optical:'Optischer Ausgang',
       bt_soundbar:'Bluetooth', headphone:'Kopfhörer', lineout:'Line-Ausgang',
@@ -64,12 +64,11 @@ Receiver (HDMI ARC), übernimmt das Gerät die Bearbeitung, und dieser Modus hat
 <b>100</b>, sonst erreichen helle Stellen nicht die gedachte Helligkeit. Bei normalem Video (SDR) kommt es auf den Raum an:
 Fang im Dunkeln mit <b>25</b> und bei Licht mit <b>60</b> an und passe es nach Geschmack an.`,
       truMotionMode: `Der Fernseher erfindet Zwischenbilder, dadurch wirkt Bewegung unnatürlich glatt: der „Seifenoper-Effekt“.
-<b>Aus</b> zeigt die Bilder, wie sie sind. <b>Cinematic</b> ist die sanfteste Stufe: Probier sie, wenn dich Ruckeln bei
+<b>Aus</b> zeigt die Bilder, wie sie sind. <b>Filmische Bewegung</b> ist die sanfteste Stufe: Probier sie, wenn dich Ruckeln bei
 langsamen Schwenks stört. Bei Spielen immer aus, weil die Bearbeitung verzögert. Manchmal ändert der Fernseher das gleich
 in allen Modi eines Signals (bei einem C2 mit HDR war das so). Tipp: Aus.`,
-      brightness: `Trotz des Namens ist das <b>nicht die Bildschirmhelligkeit</b>, sondern der Schwarzwert: wie hell die
-dunkelsten Stellen werden. Über 50 wird Schwarz grau, unter 50 verschwinden Details in den Schatten. Die
-Bildschirmhelligkeit heißt „OLED-Pixelhelligkeit“. Tipp: 50. Wirkt Schwarz grau, prüfe zuerst den Videobereich
+      brightness: `Das ist <b>nicht die Bildschirmhelligkeit</b>, sondern wie hell die dunkelsten Stellen werden. Über 50 wird Schwarz grau, unter 50 verschwinden Details in den Schatten. Die
+Bildschirmhelligkeit heißt „Helligkeit der OLED-Pixel“. Tipp: 50. Wirkt Schwarz grau, prüfe zuerst den Videobereich
 (Video Range) am Zuspieler.`,
       colorTemperature: `Der Farbstich von Weiß. Minus ist wärmer (gelblich), Plus ist kühler (bläulich). Das Referenzweiß für
 Filme und Serien (D65) trifft bei LG am ehesten „Warm 50“, hier also −50, seit 2025 „Warm 40“ (−40). Kühles Weiß wirkt
@@ -78,7 +77,7 @@ heller, verfälscht aber Hauttöne.`,
 heller, eine größere dunkler und kontrastreicher. <b>2.2</b> passt für helle Räume, <b>2.4</b> oder <b>BT.1886</b> für
 dunkle, wie im Kino. Bei HDR und Dolby Vision ohne Wirkung, die haben eine eigene Helligkeitskurve.`,
       colorGamut: `Welchen Farbumfang der Bildschirm nutzt. <b>Automatisch</b> folgt dem Signal, normal (SDR) oder groß (HDR),
-und hält die Farben genau. <b>Nativ</b> und <b>Dynamisch</b> ziehen das Bild auf den vollen Umfang des Panels: kräftiger,
+und hält die Farben genau. <b>Ursprünglich</b> und <b>Dynamisch</b> ziehen das Bild auf den vollen Umfang des Panels: kräftiger,
 aber Gesichter und Gras wirken unnatürlich. <b>Erweitert</b> und <b>Breit</b> liegen dazwischen. Tipp: Automatisch.`,
       dynamicContrast: `Der Fernseher ändert den Kontrast laufend passend zum Bild: Dunkles wird dunkler, Helles heller. Das
 wirkt knackiger, ist aber verfälscht, und in den Schatten gehen Details verloren. Tipp: Aus.`,
@@ -103,7 +102,7 @@ Ruckeln durch Umrechnen und ohne „Seifenoper-Effekt“. Tipp: Ein.`,
       motionEyeCare: `Schont die Augen: dunkelt sehr helle Szenen selbst ab und verringert Unschärfe. Dabei übergeht es aber
 die von dir gewählte Helligkeit. Tipp: Aus, wenn die Helligkeit gleich bleiben soll.`,
       energySaving: `Energiesparen begrenzt die Bildschirmhelligkeit. <b>Auto</b> richtet sie nach dem Lichtsensor.
-<b>Minimum</b> / <b>Mittel</b> / <b>Maximum</b> sind Abdunkelstufen. <b>Aus</b>: Nur die „OLED-Pixelhelligkeit“ bestimmt
+<b>Minimum</b> / <b>Mittel</b> / <b>Maximum</b> sind Abdunkelstufen. <b>Aus</b>: Nur die „Helligkeit der OLED-Pixel“ bestimmt
 die Helligkeit, der Verbrauch ist höher.`,
     },
   },

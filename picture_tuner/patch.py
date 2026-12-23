@@ -10,6 +10,7 @@ INPUTS = (HERE / "inputs.js").read_text(encoding="utf-8")
 ROOM = (HERE / "room.js").read_text(encoding="utf-8")
 CHANGES = (HERE / "changes.js").read_text(encoding="utf-8")
 LIVE = (HERE / "live.js").read_text(encoding="utf-8")
+GROUPS = (HERE / "groups.js").read_text(encoding="utf-8")
 DEVICES = (HERE / "devices.js").read_text(encoding="utf-8")
 PATCHES = {
     "server.py": [
@@ -301,11 +302,15 @@ PATCHES = {
          '<button type="button" data-lang="de">DE</button>'),
         # Home Assistant turns the TV on and off. The switches stay in the page, hidden, because its script uses them.
         ('  <h2 data-i18n="power"></h2>\n  <div class="card">', '  <h2 data-i18n="power" hidden></h2>\n  <div class="card" hidden>'),
+        # The picture settings in the groups of the TV's menu, from groups.js.
+        ('<h2 data-i18n="picture"></h2><div class="card" id="picture"></div>', '<div id="picture"></div>'),
+        # Room for "Filmische Bewegung".
+        ('  select { font:inherit; padding:6px 8px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--fg); max-width:55%; }\n', '  select { font:inherit; padding:6px 8px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--fg); max-width:62%; }\n'),
         # The card with the HDMI inputs, from inputs.js.
         ('  <div id="aboutBox" hidden>',
          '  <div id="inputsBox" hidden><h2 data-i18n="inputs"></h2><div class="card" id="inputs"></div></div>\n'
          '  <div id="aboutBox" hidden>'),
-        ("const LANG_KEY = 'tv-lang';\n", INPUTS + ROOM + CHANGES + DEVICES + LIVE + "const LANG_KEY = 'tv-lang';\n"),
+        ("const LANG_KEY = 'tv-lang';\n", INPUTS + ROOM + CHANGES + DEVICES + LIVE + GROUPS + "const LANG_KEY = 'tv-lang';\n"),
         # The page follows the TV: a quiet reading draws only what is new, and not under the person's fingers.
         ("async function show() {\n", "async function show(quiet) {\n"),
         ("  if (started !== epoch) return;\n  lastLoad",
@@ -345,7 +350,7 @@ PATCHES = {
          '<button type="button" id="bestMode" style="text-align:left" hidden></button><button type="button" id="apply"></button>'),
         ("  advice = s.advice;\n", "  advice = s.advice; room = s.room; devices = s.devices; size = s.size; frameInfo = s.frameInfo; locked = s.locked || [];\n"),
         ("  $('#picture').replaceChildren(...rest(k => !isMode(k)));\n",
-         "  $('#picture').replaceChildren(...(room ? [roomRow()] : []), ...rest(k => !isMode(k)));\n"),
+         "  $('#picture').replaceChildren(...groupCards([...rows].filter(([k]) => !pins.includes(k) && !isMode(k))));\n"),
         ("function renderAbout() {\n", "function renderAbout() {\n  renderInputs(); renderDevices();\n"),
     ],
 }
