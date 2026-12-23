@@ -1,0 +1,52 @@
+# Builds the app's images and pushes them to ghcr.io. Home Assistant puts the architecture in place of {arch}
+# in "image" (picture_tuner/config.yaml).
+#
+# Releasing: commit the change without touching "version", run this workflow with the new version, and only
+# then push the new "version". Otherwise Home Assistant offers an update whose image does not exist yet.
+name: Build image
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Image tag, the next "version" in picture_tuner/config.yaml
+        required: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    name: ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    env:
+      VERSION: ${{ inputs.version }}
+      ARCH: ${{ matrix.arch }}
+      TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/lg-picture-tuner-$ARCH:$VERSION"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+          docker build \
+            --label "io.hass.type=app" \
+            --label "io.hass.arch=$ARCH" \
+            --label "io.hass.version=$VERSION" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --tag "$image" picture_tuner
+      - name: Check that the app starts
+        run: docker run --rm -w /app "$IMAGE" python -m tuner --help
+      - name: Push
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
