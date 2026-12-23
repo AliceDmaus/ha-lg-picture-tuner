@@ -1,7 +1,6 @@
 // Dark or bright room: sets the OLED brightness and gamma of the current SDR mode and turns the advice for it.
 Object.assign(I18N.en.ui, { room: 'Room', roomHint: 'sets OLED brightness and gamma', dark: 'Dark', bright: 'Bright' });
 Object.assign(I18N.de.ui, { room: 'Raum', roomHint: 'stellt OLED-Helligkeit und Gamma ein', dark: 'Dunkel', bright: 'Hell' });
-Object.assign(I18N.ru.ui, { room: 'Комната', roomHint: 'задаёт яркость OLED и гамму', dark: 'Тёмная', bright: 'Светлая' });
 let room;  // { now: 'dark' | 'bright', dark: 20, bright: 47 }, or null where the guide has no such values
 
 function roomRow() {

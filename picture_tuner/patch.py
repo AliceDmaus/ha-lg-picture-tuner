@@ -31,6 +31,7 @@ PATCHES = {
         ('        if not isinstance(app, Exception):\n            s["now"]',
          '        if isinstance(inputs, list):\n'
          '            s["inputs"] = [input_row(i) for i in inputs if str(i.get("id")).startswith("HDMI_")]\n'
+         '        s["frameInfo"] = await self._frame_info(client)\n'
          '        if not isinstance(app, Exception):\n            s["now"]'),
         ("    def screen(self, on):\n",
          "    def frame_info(self):\n"
@@ -40,8 +41,23 @@ PATCHES = {
          '                await client.button("GREEN")\n'
          "                await asyncio.sleep(0.12)\n"
          "        self.run(self._ask(press, retry=False))\n\n"
+         "    def frame_info_off(self):\n"
+         "        self.run(self._ask(lambda c: c.request(CLOSE_APP, {\"id\": FRAME_INFO_APP})))\n\n"
+         "    @staticmethod\n"
+         "    async def _frame_info(client):\n"
+         '        """Whether that display is on. It stays until it is closed."""\n'
+         "        try:\n"
+         '            apps = (await client.request(FOREGROUND, {"extraInfo": True})).get("foregroundAppInfo") or []\n'
+         "        except Exception as e:\n"
+         '            if type(e).__name__ != "PyLGTVCmdError":\n'
+         "                raise\n"
+         "            return False  # a model that does not tell\n"
+         '        return any(a.get("appId") == FRAME_INFO_APP for a in apps)\n\n'
          "    def screen(self, on):\n"),
-        ("IDLE_SECONDS = 60\n", "IDLE_SECONDS = 60\nFRAME_INFO_PRESSES = 7\n"),
+        ("IDLE_SECONDS = 60\n", "IDLE_SECONDS = 60\nFRAME_INFO_PRESSES = 7\n"
+         'FRAME_INFO_APP = "com.webos.app.tvhotkey"\n'
+         'FOREGROUND = "com.webos.applicationManager/getForegroundAppInfo"\n'
+         'CLOSE_APP = "com.webos.applicationManager/closeByAppId"\n'),
         ("    def set_sound_mode(self, mode):\n",
          "    def inputs(self):\n"
          "        rows = self.run(self._ask(lambda c: c.get_inputs()))\n"
@@ -225,7 +241,7 @@ PATCHES = {
          '        return {"refused": [] if want in now else [id]}\n\n'
          "    def _slot(self, picture):\n"),
         ('"sources": p["sources"]} for k, p in', '"sources": p["sources"], "peak": p.get("peak", [])} for k, p in'),
-        ('"screen_on": lambda', '"frame_info": self.tv.frame_info, "screen_on": lambda'),
+        ('"screen_on": lambda', '"frame_info": self.tv.frame_info, "frame_info_off": self.tv.frame_info_off,\n                   "screen_on": lambda'),
         ("MAX_NAME = 40\n",
          'MAX_NAME = 40\nROOMS = ("dark", "bright")\nINPUT_ICONS = ("", "pc", "gameconsole", "streamingbox", "settopbox", "satellite", "bluray", "dvd", "hometheater",\n'
          '               "camera", "mobile")\n'),
@@ -258,9 +274,18 @@ PATCHES = {
     ],
     # The pretend TV of --demo can do it too.
     "fake_tv.py": [
+        ("    async def request(self, uri, payload):\n        await self._step()\n",
+         "    async def request(self, uri, payload):\n        await self._step()\n"
+         '        if uri.startswith("com.webos.applicationManager/"):\n'
+         "            return await self.foreground(uri, payload)\n"),
         ("    async def get_inputs(self): return INPUTS\n",
          "    async def get_inputs(self): return INPUTS\n"
          "    async def button(self, name): self.pressed = getattr(self, 'pressed', []) + [name]\n"
+         "    async def foreground(self, uri, payload):\n"
+         '        if uri.endswith("closeByAppId"):\n'
+         "            self.pressed = []\n"
+         '        shown = len(getattr(self, "pressed", [])) >= 7\n'
+         '        return {"foregroundAppInfo": [{"appId": "com.webos.app.tvhotkey"}] if shown else []}\n'
          "    async def set_device_info_luna(self, id, icon, label):\n"
          '        next(i for i in INPUTS if i["id"] == id).update(icon=f"http://tv/{icon}.png", label=label)\n'),
     ],
@@ -273,7 +298,9 @@ PATCHES = {
         # German texts from deutsch.js. The page picks them by itself on a German device.
         ("const I18N = {\n", "const I18N = {\n" + GERMAN),
         ('<button type="button" data-lang="ru">RU</button>',
-         '<button type="button" data-lang="de">DE</button><button type="button" data-lang="ru">RU</button>'),
+         '<button type="button" data-lang="de">DE</button>'),
+        # Home Assistant turns the TV on and off. The switches stay in the page, hidden, because its script uses them.
+        ('  <h2 data-i18n="power"></h2>\n  <div class="card">', '  <h2 data-i18n="power" hidden></h2>\n  <div class="card" hidden>'),
         # The card with the HDMI inputs, from inputs.js.
         ('  <div id="aboutBox" hidden>',
          '  <div id="inputsBox" hidden><h2 data-i18n="inputs"></h2><div class="card" id="inputs"></div></div>\n'
@@ -316,7 +343,7 @@ PATCHES = {
         ("  const pinned = pins.filter", "  for (const [k, r] of rows) if (k in options) addLock(r, k);\n  const pinned = pins.filter"),
         ('<button type="button" id="apply"></button>',
          '<button type="button" id="bestMode" style="text-align:left" hidden></button><button type="button" id="apply"></button>'),
-        ("  advice = s.advice;\n", "  advice = s.advice; room = s.room; devices = s.devices; size = s.size; locked = s.locked || [];\n"),
+        ("  advice = s.advice;\n", "  advice = s.advice; room = s.room; devices = s.devices; size = s.size; frameInfo = s.frameInfo; locked = s.locked || [];\n"),
         ("  $('#picture').replaceChildren(...rest(k => !isMode(k)));\n",
          "  $('#picture').replaceChildren(...(room ? [roomRow()] : []), ...rest(k => !isMode(k)));\n"),
         ("function renderAbout() {\n", "function renderAbout() {\n  renderInputs(); renderDevices();\n"),
@@ -330,6 +357,12 @@ for name, changes in PATCHES.items():
             sys.exit(f"{name}: found {text.count(old)} times instead of once: {old}")
         text = text.replace(old, new)
     path.write_text(text, encoding="utf-8")
+
+# Only English and German.
+path = ROOT / "web/index.html"
+text = path.read_text(encoding="utf-8")
+start, end = text.index("  ru: {\n    ui: {"), text.index("  en: {\n    ui: {")
+path.write_text(text[:start] + text[end:], encoding="utf-8")
 
 # The advice from guide.json for the models from 2022 on. The older ones keep the original's.
 path = ROOT.parent / "profiles" / "lg-oled.json"

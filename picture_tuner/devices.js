@@ -10,15 +10,9 @@ Object.assign(I18N.de.ui, { devices: 'Meine Geräte', perfect: 'Zu % wechseln un
   notSeen: 'noch nicht gesehen', deviceSteps: 'Am Gerät einstellen', guessedDevice: 'geraten, bitte prüfen', wrongMode: 'anderer Bildmodus',
   notSeenHint: 'Der TV zeigt nur den Bildmodus, der gerade läuft. Starte einmal etwas mit diesem Signal, dann lassen sich die Werte setzen.',
   noAdvice: 'keine Empfehlung', deviceSaved: 'Gerät gespeichert' });
-Object.assign(I18N.ru.ui, { devices: 'Мои устройства', perfect: 'Включить % и настроить всё', device: 'Устройство', style: 'Изображение для игр',
-  film: 'Filmmaker', game: 'Game Optimizer', styleHint: 'У Game Optimizer меньше задержка, на G3 и G4 Filmmaker ярче',
-  notSeen: 'ещё не видели', deviceSteps: 'Настроить на устройстве', guessedDevice: 'угадано, проверьте', wrongMode: 'другой режим',
-  notSeenHint: 'Телевизор показывает только текущий режим. Включите один раз что-нибудь с этим сигналом, и значения можно будет задать.',
-  noAdvice: 'нет советов', deviceSaved: 'Устройство сохранено' });
 const DEVICE_NAMES = {
   en: { '': 'not listed', pc: 'PC', switch2: 'Switch 2', ps5: 'PS5', xbox: 'Xbox Series', console: 'Other console', video: 'Films and streaming' },
   de: { '': 'keins davon', pc: 'PC', switch2: 'Switch 2', ps5: 'PS5', xbox: 'Xbox Series', console: 'Andere Konsole', video: 'Filme und Streaming' },
-  ru: { '': 'нет в списке', pc: 'ПК', switch2: 'Switch 2', ps5: 'PS5', xbox: 'Xbox Series', console: 'Другая консоль', video: 'Фильмы и стриминг' },
 };
 const PS5_CLICKS = { 800: 14, 1000: 16, 1500: 18, 2500: 22 };
 let devices, size;            // from /api/state; size is 0 when the TV does not tell it
@@ -35,7 +29,7 @@ function peaks() {
 
 /** "1500 nits = 142 clicks"; without a known peak the guide's rule by eye. */
 function forPeak(text) {
-  const byEye = { en: 'until the symbol just disappears', de: 'bis das Symbol gerade verschwindet', ru: 'пока символ не исчезнет' }[lang];
+  const byEye = { en: 'until the symbol just disappears', de: 'bis das Symbol gerade verschwindet' }[lang];
   return peaks().map(([where, nits]) => text(nits) + where).join(', ') || byEye;
 }
 
@@ -70,27 +64,12 @@ const STEPS = {
     game: 'TV-Menü für diesen Eingang: HDMI Deep Color 4K, VRR ein, ALLM ein',
     hgig: 'Die Zahlen gelten mit HGIG, das diese Seite bei HDR setzt. Lehnt der TV es ab, stell stattdessen % ein.',
   },
-  ru: {
-    switch2: () => ['Разрешение: авто, вывод 120 Гц: вкл, диапазон RGB: авто', 'Вывод HDR: только совместимые игры',
-      `Настройка HDR, нажмите Y. Экран 1: ${forPeak(n => `${n} нит (${(n - 80) / 10} нажатий от минимума)`)}`,
-      `Экран 2: ${forPeak(n => `${n < 900 ? 6 : 5} нажатий от минимума`)} (200 нит)`],
-    ps5: () => ['Разрешение и вывод 120 Гц: авто', 'HDR: вкл, когда поддерживается. Deep Color и диапазон RGB: авто',
-      `Настройка HDR. Экраны 1 и 2: ${forPeak(n => `${PS5_CLICKS[n]} нажатий от минимума`)}`, 'Экран 3: минимум'],
-    xbox: () => ['4K UHD, 120 Гц, глубина цвета 10 бит, цветовое пространство PC RGB', 'HDR10 и Auto HDR: вкл. YCC 4:2:2: выкл. Dolby Vision для игр: выкл, HDR10 обычно лучше',
-      `Калибровка HDR для игр. Минимум 0, оба максимума: ${forPeak(n => `${n} нит`)}`],
-    pc: () => ['Windows: HDR и Auto HDR вкл, яркость SDR 0 %, переменная частота обновления вкл', 'Драйвер видеокарты: RGB, полный диапазон, 10 бит',
-      `Приложение Windows HDR Calibration. Минимум 0, оба максимума: ${forPeak(n => n > 2000 ? `2050 (это ${n} нит)` : `${n} нит`)}, насыщенность не менять`,
-      `RTX HDR вместо Auto HDR, если хотите. Пик: ${forPeak(n => `${n} нит`)}, средний серый 44, контраст +25, насыщенность −25`],
-    video: () => ['Не ставьте этому входу значок «ПК»: он отключает обработку фильмов'],
-    game: 'Меню ТВ для этого входа: HDMI Deep Color 4K, VRR вкл, ALLM вкл',
-    hgig: 'Числа верны для HGIG, который эта страница включает в HDR. Если ТВ его не принимает, задайте %.',
-  },
 };
 
 /** The guide's value for tone mapping on or off: 4000 nits. The PS5 shows no nits, only clicks. */
 function withoutHgig(kind) {
-  const clicks = { switch2: 392, ps5: 25 }[kind], nits = { en: '4000 nits', de: '4000 Nits', ru: '4000 нит' }[lang];
-  const word = { en: 'clicks from the minimum', de: 'Klicks ab Minimum', ru: 'нажатий от минимума' }[lang];
+  const clicks = { switch2: 392, ps5: 25 }[kind], nits = { en: '4000 nits', de: '4000 Nits' }[lang];
+  const word = { en: 'clicks from the minimum', de: 'Klicks ab Minimum' }[lang];
   return kind === 'ps5' ? `${clicks} ${word}` : clicks ? `${nits} (${clicks} ${word})` : nits;
 }
 

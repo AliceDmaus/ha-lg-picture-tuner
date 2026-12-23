@@ -3,15 +3,11 @@ Object.assign(I18N.en.ui, { inputs: 'HDMI inputs', inputName: 'Name of', inputIc
   inputHint: '“PC” gives full color resolution (chroma 4:4:4) for a computer. That mode keeps its own picture settings. Home Assistant uses the names as sources, so check your automations before renaming.' });
 Object.assign(I18N.de.ui, { inputs: 'HDMI-Eingänge', inputName: 'Name von', inputIcon: 'Symbol von',
   inputHint: '„PC“ bringt am Computer die volle Farbauflösung (Chroma 4:4:4). Dieser Modus hat eigene Bildwerte. Home Assistant nutzt die Namen als Quellen, prüfe vor dem Umbenennen deine Automationen.' });
-Object.assign(I18N.ru.ui, { inputs: 'Входы HDMI', inputName: 'Название', inputIcon: 'Значок',
-  inputHint: '«ПК» даёт компьютеру полное цветовое разрешение (4:4:4). У этого режима свои настройки изображения. Home Assistant использует названия как источники: перед переименованием проверьте автоматизации.' });
 const INPUT_ICONS = {
   en: { '': 'Standard', pc: 'PC', gameconsole: 'Game console', streamingbox: 'Streaming box', settopbox: 'Set-top box',
     satellite: 'Satellite', bluray: 'Blu-ray', dvd: 'DVD', hometheater: 'Home theater', camera: 'Camera', mobile: 'Mobile device' },
   de: { '': 'Standard', pc: 'PC', gameconsole: 'Spielkonsole', streamingbox: 'Streaming-Box', settopbox: 'Set-Top-Box',
     satellite: 'Satellit', bluray: 'Blu-ray', dvd: 'DVD', hometheater: 'Heimkino', camera: 'Kamera', mobile: 'Mobilgerät' },
-  ru: { '': 'Стандартный', pc: 'ПК', gameconsole: 'Игровая консоль', streamingbox: 'Медиаплеер', settopbox: 'Приставка',
-    satellite: 'Спутник', bluray: 'Blu-ray', dvd: 'DVD', hometheater: 'Домашний кинотеатр', camera: 'Камера', mobile: 'Телефон' },
 };
 let inputs;  // [{ id: 'HDMI_1', label, icon: 'pc' or '' for the standard one }]
 

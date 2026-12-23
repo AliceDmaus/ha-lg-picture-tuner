@@ -3,8 +3,6 @@ Object.assign(I18N.en.ui, { willChange: 'Would change', willChangeHere: 'Would c
   afterSwitch: 'The other picture mode has its own values. What changed there is listed here afterwards.' });
 Object.assign(I18N.de.ui, { willChange: 'Würde geändert', willChangeHere: 'Würde geändert, wenn du in diesem Modus bleibst', applyHere: 'Nur in diesem Modus übernehmen', wasChanged: 'Geändert', never: 'Wird nie angepasst', lock: 'Nie anpassen', unlock: 'Wieder anpassen',
   afterSwitch: 'Der andere Bildmodus hat eigene Werte. Was dort geändert wurde, steht danach hier.' });
-Object.assign(I18N.ru.ui, { willChange: 'Изменится', willChangeHere: 'Изменится, если остаться в этом режиме', applyHere: 'Применить только в этом режиме', wasChanged: 'Изменено', never: 'Никогда не менять', lock: 'Никогда не менять', unlock: 'Снова менять',
-  afterSwitch: 'У другого режима свои значения. Что в нём изменилось, будет показано здесь.' });
 const LOCK = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
 const UNLOCKED = LOCK.replace('0v4', '0');
 let locked = [];  // from /api/state

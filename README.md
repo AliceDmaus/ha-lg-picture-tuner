@@ -14,11 +14,12 @@ This repository only packages it. All the real work is in the original project, 
 - **Every change is listed** with its old and new value, before and after.
 - **Never adjust:** the lock next to a setting keeps the advice and the room button away from it.
 - **Follows the TV live** while the page is open: input, signal and values changed with the remote show up within seconds.
-- **Frame rate, VRR and resolution:** the TV does not tell them to other programs. A button opens LG's own display on the TV instead, by pressing the green button several times. Not yet confirmed on a real TV.
+- **Frame rate, VRR and resolution:** the TV does not tell them to other programs. A button opens LG's own display on the TV instead, by pressing the green button several times, and closes it again. Tried on a G3.
 - **What to set on the device:** the guide's steps for the console or PC, with the HDR numbers for your model and screen size.
 - **Filmmaker or Game Optimizer** for games, per device. On the G3 and G4 Filmmaker is the default because it is brighter; elsewhere it is Game Optimizer, which the guide generally prefers. The TV's own menu offers HGIG only in Game Optimizer, but a G3 accepts it in Filmmaker too when it is set from here.
 - **Dark or bright room:** one tap sets the OLED brightness (about 100 or 200 nits) and gamma (BT.1886 or 2.2) of the current SDR mode to the guide's values, and the advice follows. HDR always stays at full brightness. Shown for the models whose brightness the guide names.
-- **German translation**, next to English and Russian.
+- **English and German** instead of English and Russian.
+- **No power switches** on the page. Home Assistant's own LG webOS TV integration can turn the TV on and off.
 
 The version is pinned: the app downloads one fixed commit of the original while it is built.
 
@@ -43,7 +44,6 @@ LG G3 (OLED65G39LA) on Home Assistant OS, amd64: pairing, reading and changing p
 
 ## Limits
 
-- **Turning the TV on from the page does not work**, because Wake-on-LAN broadcasts do not leave the app's network. Home Assistant's own LG webOS TV integration can do that.
 - The German names were not compared with the TV's own menu.
 - The app's data holds the key that controls your TV, and it is part of Home Assistant backups.
 

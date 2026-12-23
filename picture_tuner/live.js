@@ -1,12 +1,10 @@
 // Follows the TV while the page is visible, and says more about what is on.
 Object.assign(I18N.en.ui, { pcMode: 'PC mode (chroma 4:4:4)', frameInfo: 'Frame rate, VRR, resolution', frameHint: 'only the TV itself can show them: this presses the green button several times',
-  showOnTv: 'Show on TV', frameSent: 'Look at the TV' });
+  showOnTv: 'Show on TV', hideOnTv: 'Hide on TV', frameGone: 'Display closed', frameSent: 'Look at the TV' });
 Object.assign(I18N.de.ui, { pcMode: 'PC-Modus (Chroma 4:4:4)', frameInfo: 'Bildrate, VRR, Auflösung', frameHint: 'kann nur der TV selbst anzeigen: drückt mehrmals die grüne Taste',
-  showOnTv: 'Am TV zeigen', frameSent: 'Schau auf den TV' });
-Object.assign(I18N.ru.ui, { pcMode: 'Режим ПК (4:4:4)', frameInfo: 'Частота кадров, VRR, разрешение', frameHint: 'показывает только сам ТВ: несколько раз нажимает зелёную кнопку',
-  showOnTv: 'Показать на ТВ', frameSent: 'Смотрите на ТВ' });
+  showOnTv: 'Am TV zeigen', hideOnTv: 'Am TV ausblenden', frameGone: 'Einblendung geschlossen', frameSent: 'Schau auf den TV' });
 const LIVE_SECONDS = 2, OFF_SECONDS = 30;  // a TV in standby refuses for longer when it is asked often
-let lastState = '', touched = 0;
+let lastState = '', touched = 0, frameInfo = false;  // frameInfo: LG's display is on, and stays until it is closed
 for (const e of ['pointerdown', 'pointerup', 'keydown', 'input', 'change'])
   document.addEventListener(e, () => touched = Date.now(), true);
 
@@ -28,13 +26,16 @@ function moreNow() {
 }
 
 function frameRow() {
-  const b = el('button', { type:'button', textContent: T.ui.showOnTv });
+  const b = el('button', { type:'button', textContent: frameInfo ? T.ui.hideOnTv : T.ui.showOnTv });
   b.style.cssText = 'padding:7px 12px;font-size:14px';
   const row = el('div', { className:'row' }, el('span', { className:'k', textContent: T.ui.frameInfo }, el('small', { textContent: T.ui.frameHint })), b);
   b.onclick = () => changing(row, async () => {
     status(T => T.ui.working);
-    await api('/api/action', { action: 'frame_info' });
-    status(T => T.ui.frameSent);
+    const on = !frameInfo;
+    await api('/api/action', { action: on ? 'frame_info' : 'frame_info_off' });
+    await new Promise(r => setTimeout(r, 700));  // the TV opens and closes it with a delay
+    await show();
+    status(T => on ? T.ui.frameSent : T.ui.frameGone);
   });
   return row;
 }
