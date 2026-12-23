@@ -7,7 +7,6 @@ This repository only packages it. All the real work is in the original project, 
 ## What is different from the original
 
 - **Runs in Home Assistant** behind its login (Ingress), for admins only. No open port.
-- **Pairs with newer LG firmware.** Current firmware rejects the signature that many LG tools send (`403 Pairing rejected: blacklisted certificate detected`), so no request ever shows up on the TV. Here the signature is left out and you grant the permissions on the TV yourself.
 - **HDMI inputs:** change the icon and name of each input. The icon "PC" turns on the TV's PC mode, for full color resolution (chroma 4:4:4) on a computer.
 - **Advice from another guide:** for models from 2022 on, the values come from the [Recommended Settings Guide for LG OLED TV](https://docs.google.com/spreadsheets/d/e/2PACX-1vQ_-y8FEqZwFatfvwnScaiu89WJkYx0M_8UsKqiOlx7e6HpWJ8swTGBu1pg-jqTSewuLPkRrd-n5qkN/pubhtml), as of December 2026 ([guide.json](picture_tuner/guide.json)). It aims at accurate colors. Older models keep the original's advice.
 - **Dark or bright room:** one tap sets the OLED brightness of the current SDR mode to the guide's value for about 100 or 200 nits, and the advice follows. HDR always stays at full brightness. Shown for the models whose brightness the guide names.
@@ -26,6 +25,8 @@ You need Home Assistant OS or Supervised.
 3. Enter the TV's IP address in the **Configuration** tab. Reserve that address in your router so that it does not change.
 4. Turn the TV on, start the app and **accept the request on the TV** within 90 seconds.
 5. Turn on **Show in sidebar**.
+
+Newer LG firmware refuses the signature that many LG tools send. The app then asks again without it, so if you decline, the request appears a second time.
 
 If you missed the request, restart the app. The log says what happened.
 

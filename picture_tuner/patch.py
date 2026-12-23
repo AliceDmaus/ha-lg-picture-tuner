@@ -1,4 +1,4 @@
-"""Adapts webOS Picture Tuner to Home Assistant Ingress and to newer LG firmware. Stops the build when a place no longer matches."""
+"""Adapts webOS Picture Tuner to Home Assistant Ingress and adds to it. Stops the build when a place no longer matches."""
 import json
 import sys
 from pathlib import Path
@@ -20,15 +20,7 @@ PATCHES = {
          '                "/api/input": lambda: home.app(tv).set_input(body.get("id"), body.get("icon"), body.get("label")),\n'
          '                "/api/action":'),
     ],
-    # Without the signature the TV refuses to tell its firmware version (401). The model and picture settings still work.
     "tv.py": [
-        ("        software = await client.get_software_info()\n",
-         "        try:\n"
-         "            software = await client.get_software_info()\n"
-         "        except Exception as e:\n"
-         "            if type(e).__name__ != \"PyLGTVCmdError\":\n"
-         "                raise\n"
-         "            software = {}\n"),
         # Icon and name of the HDMI inputs. The TV refuses the direct request, so it goes the way of the picture settings.
         ('        if not isinstance(app, Exception):\n            s["now"]',
          '        if isinstance(inputs, list):\n'
@@ -231,18 +223,4 @@ for name, model in raw["models"].items():
             model.pop(key, None)
         model["room"] = guide["room"].get(name, {})
 path.write_text(json.dumps(raw, ensure_ascii=False, indent=2), encoding="utf-8")
-
-# Newer LG firmware rejects the signature in bscpylgtv ("403 Pairing rejected: blacklisted certificate detected").
-# Without it, the person grants the permissions through the request on the TV.
-import bscpylgtv.manifest as manifest  # noqa: E402
-
-path = Path(manifest.__file__)
-text = path.read_text(encoding="utf-8")
-if "Picture-Tuner-App" not in text:
-    path.write_text(text + """
-
-# Picture-Tuner-App: no signature, all permissions in the ordinary list
-MANIFEST.pop("signatures")
-MANIFEST["permissions"] = list(dict.fromkeys(MANIFEST["permissions"] + MANIFEST.pop("signed")["permissions"]))
-""", encoding="utf-8")
 print("patched")
