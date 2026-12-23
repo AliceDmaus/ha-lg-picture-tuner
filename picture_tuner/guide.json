@@ -49,5 +49,21 @@
     "G4": { "film": [20, 47], "game": [27, 63] },
     "G5": { "film": [16, 37], "game": [16, 37] },
     "G6": { "film": [16, 37] }
+  },
+  "peak": {
+    "about": [
+      "HDR peak in nits (maxTML) as [smallest, largest screen in inches, nits], from the sheet's PC/Console tab, row HDR.",
+      "A game device needs it for its own HDR calibration. Sizes and models the sheet does not name have none."
+    ],
+    "C2": [[42, 83, 800]],
+    "C3": [[42, 83, 800]],
+    "C4": [[42, 48, 800], [55, 83, 1000]],
+    "C5": [[42, 48, 800]],
+    "G1": [[55, 77, 800]],
+    "G2": [[55, 97, 1000]],
+    "G3": [[55, 77, 1500], [83, 97, 1000]],
+    "G4": [[55, 83, 1500], [97, 97, 1000]],
+    "G5": [[55, 97, 2500]],
+    "G6": [[55, 97, 2500]]
   }
 }

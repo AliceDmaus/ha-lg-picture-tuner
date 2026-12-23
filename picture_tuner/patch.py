@@ -8,6 +8,8 @@ HERE = Path(__file__).resolve().parent
 GERMAN = (HERE / "deutsch.js").read_text(encoding="utf-8")
 INPUTS = (HERE / "inputs.js").read_text(encoding="utf-8")
 ROOM = (HERE / "room.js").read_text(encoding="utf-8")
+CHANGES = (HERE / "changes.js").read_text(encoding="utf-8")
+DEVICES = (HERE / "devices.js").read_text(encoding="utf-8")
 PATCHES = {
     "server.py": [
         # Ingress shows the page in a frame on the same origin.
@@ -17,6 +19,9 @@ PATCHES = {
          'if self.client_address[0] in ("172.30.32.2", "127.0.0.1"):'),
         ('                "/api/action":',
          '                "/api/room": lambda: home.app(tv).set_room(body.get("room")),\n'
+         '                "/api/device": lambda: home.app(tv).set_device(body.get("id"), body.get("kind"), body.get("style")),\n'
+         '                "/api/lock": lambda: home.app(tv).set_lock(body.get("key"), body.get("locked")),\n'
+         '                "/api/perfect": lambda: home.app(tv).perfect(),\n'
          '                "/api/input": lambda: home.app(tv).set_input(body.get("id"), body.get("icon"), body.get("label")),\n'
          '                "/api/action":'),
     ],
@@ -40,74 +45,142 @@ PATCHES = {
          '    return {"id": i["id"], "label": i.get("label") or "", "icon": "" if icon.upper().startswith("HDMI") else icon}\n\n\n'
          "def input_key(app):\n"),
     ],
-    # An input with the icon "PC" gets the advice for PCs, and values the guide also allows count as right.
+    # Brightness and gamma follow the room, and values the guide also allows count as right.
     "recommend.py": [
         ("def advice(profile, picture):\n",
-         "def for_pc(profile, picture):\n"
-         '    """The profile with the advice for a PC in the current mode: no film processing, and HGIG in HDR."""\n'
-         '    mode = picture.get("pictureMode")\n'
-         '    values = (profile or {"modes": {}})["modes"].get(mode)\n'
-         "    if not values:\n"
-         "        return profile\n"
-         '    values = {**values, "realCinema": "off", "truMotionMode": "off"}\n'
-         '    if schema.signal(mode) == "hdr":\n'
-         '        values["hdrDynamicToneMapping"] = "HGIG"\n'
-         '    return {**profile, "modes": {**profile["modes"], mode: values}, "pc": True}\n\n\n'
+         'ROOM_GAMMA = {"dark": "high2", "bright": "medium"}  # BT.1886 and 2.2\n\n\n'
          "def room_values(profile, mode):\n"
          '    """(dark, bright): the OLED brightness for the room in this mode, or None. HDR always has the full brightness."""\n'
          '    kind = {"filmMaker": "film", "expert1": "film", "expert2": "film", "game": "game"}.get(mode)\n'
          '    return (profile or {}).get("room", {}).get(kind)\n\n\n'
          "def for_room(profile, picture, room):\n"
-         '    """The profile with the OLED brightness for the room. In a bright one more is right too."""\n'
+         '    """The profile with the OLED brightness and gamma for the room. In a bright one more brightness is right too."""\n'
          '    mode = picture.get("pictureMode")\n'
          "    both = room_values(profile, mode)\n"
          "    if not both:\n"
          "        return profile\n"
          '    value = both[0] if room == "dark" else max(both[1], int(picture.get("backlight") or 0))\n'
-         '    return {**profile, "modes": {**profile["modes"], mode: {**profile["modes"][mode], "backlight": value}}}\n\n\n'
-         "def pc_mode(model, mode):\n"
-         '    """The better picture mode for PC games, or None. On the G3 and G4 Filmmaker is brighter than the game mode, and\n'
-         '    HGIG works there too when it is set from outside the TV\'s menu."""\n'
-         '    best = {"sdr": "filmMaker", "hdr": "hdrFilmMaker"}.get(schema.signal(mode or ""))\n'
-         '    return best if model in ("G3", "G4") and mode and mode != best else None\n\n\n'
+         '    return {**profile, "modes": {**profile["modes"], mode: {**profile["modes"][mode], "backlight": value,\n'
+         '                                                             "gamma": ROOM_GAMMA[room]}}}\n\n\n'
          "def advice(profile, picture):\n"),
-        ('            "options": year.get("options", {})', '            "room": model.get("room", {}), "options": year.get("options", {})'),
+        ('            "options": year.get("options", {})', '            "room": model.get("room", {}), "peak": model.get("peak", []),\n            "options": year.get("options", {})'),
         ("    # Newer firmware has a second gamma 2.2",
          "    # For films the guide allows TruMotion off or cinematic movement.\n"
-         '    film = profile and profile["year"] >= 2022 and not profile.get("pc") and "ame" not in picture["pictureMode"]\n'
+         '    film = profile and profile["year"] >= 2022 and not profile.get("gaming") and "ame" not in picture["pictureMode"]\n'
          '    if film and values.get("truMotionMode") == "off" and picture["truMotionMode"] == "cinemaClear":\n'
          '        values["truMotionMode"] = "cinemaClear"\n'
          "    # Newer firmware has a second gamma 2.2"),
     ],
     "app.py": [
         ('            s["advice"] = {"values": recommend.advice(self.profile, picture), "undo": bool(self.undo.values(key))}\n',
-         '            pc = is_pc(s["now"]["key"], s.get("inputs") or [])\n'
-         "            guide = self._guide(picture, pc)\n"
+         '            inputs = s.get("inputs") or []\n'
+         '            dev = self._device(s["now"]["key"], inputs)\n'
+         "            guide = self._guide(picture, dev)\n"
          '            both = recommend.room_values(self.profile, picture.get("pictureMode")) if "backlight" in picture else None\n'
          '            s["room"] = {"now": self.room, "dark": both[0], "bright": both[1]} if both else None\n'
-         '            s["advice"] = {"values": recommend.advice(guide, picture), "undo": bool(self.undo.values(key)), "pc": pc,\n'
-         '                           "mode": recommend.pc_mode(self.model, picture.get("pictureMode")) if pc else None}\n'),
-        ("            diff = recommend.differences(self.profile, picture)\n",
-         "            pc = is_pc(input_key(self.tv.app()), self.tv.inputs())\n"
-         "            diff = recommend.differences(self._guide(picture, pc), picture)\n"),
-        ("class App:\n",
-         "def is_pc(key, inputs):\n"
-         '    """Whether "hdmi1" is an input with the icon "PC"."""\n'
-         '    return any(i["icon"] == "pc" and i["id"].replace("_", "").lower() == key for i in inputs)\n\n\n'
-         "class App:\n"),
+         '            s["advice"] = {"values": recommend.advice(guide, picture), "undo": bool(self.undo.values(key)),\n'
+         '                           "changed": [c for c in self.undo.changes(key) if str(picture.get(c[0])) == str(c[2])],\n'
+         '                           "kind": dev["kind"], "mode": devices.best_mode(self.profile, dev, picture.get("pictureMode"))}\n'
+         '            if picture.get("pictureMode"):\n'
+         '                self.seen.note(s["now"]["key"], picture)\n'
+         '            s["locked"] = self.locked\n'
+         '            s["devices"], s["size"] = self._overview(inputs, s["now"]["key"]), self._screen_size()\n'),
+        ("    def apply_advice(self):\n"
+         "        self._identify()  # the page may be older than this server's start\n"
+         "        with self._changing:\n"
+         "            picture = self.tv.picture()\n"
+         "            diff = recommend.differences(self.profile, picture)\n"
+         '            return self._apply(self._slot(picture), picture, diff) if diff else {"applied": 0, "refused": []}\n',
+         "    def apply_advice(self, switch=False):\n"
+         '        """switch: also change to the picture mode the guide prefers for this device."""\n'
+         "        self._identify()  # the page may be older than this server's start\n"
+         "        with self._changing:\n"
+         "            picture = self.tv.picture()\n"
+         "            dev = self._device(input_key(self.tv.app()), self.tv.inputs())\n"
+         '            mode = switch and devices.best_mode(self.profile, dev, picture.get("pictureMode"))\n'
+         "            if mode:\n"
+         "                self._switch_mode(mode)\n"
+         "                picture = self.tv.picture()\n"
+         "            diff = recommend.differences(self._guide(picture, dev), picture)\n"
+         '            return self._apply(self._slot(picture), picture, diff) if diff else {"applied": 0, "refused": []}\n\n'
+         "    def perfect(self):\n"
+         "        return self.apply_advice(switch=True)\n"),
+        ("from . import recommend, schema\n", "from . import devices, recommend, schema\n"),
         ("model=None, save_model=lambda model: None, settle=SETTLE_SECONDS):\n",
          "model=None, save_model=lambda model: None, settle=SETTLE_SECONDS,\n"
-         "                 room=None, save_room=lambda room: None):\n"),
+         "                 room=None, save_room=lambda room: None, saved_devices=None, save_devices=lambda saved: None, seen=None,\n"
+         "                 locked=None, save_locked=lambda locked: None):\n"),
         ("        self._changing = threading.Lock()",
          '        self.room, self._save_room = room if room in ROOMS else ROOMS[0], save_room\n'
+         "        self.devices, self._save_devices = dict(saved_devices or {}), save_devices\n"
+         "        self.locked, self._save_locked = [k for k in locked or [] if k in schema.PICTURE], save_locked\n"
+         "        self.seen, self._size = seen or devices.Seen(), None\n"
          "        self._changing = threading.Lock()"),
         ("    def _slot(self, picture):\n",
-         "    def _guide(self, picture, pc):\n"
-         '        """The advice for this input and room."""\n'
-         "        profile = recommend.for_pc(self.profile, picture) if pc else self.profile\n"
-         "        return recommend.for_room(profile, picture, self.room)\n\n"
+         "    def _guide(self, picture, dev):\n"
+         '        """The advice for this device and room, without the settings the person wants left alone."""\n'
+         '        profile = devices.for_device(self.profile, picture, dev["kind"])\n'
+         "        profile = recommend.for_room(profile, picture, self.room)\n"
+         '        mode = picture.get("pictureMode")\n'
+         '        if not self.locked or mode not in (profile or {"modes": {}})["modes"]:\n'
+         "            return profile\n"
+         '        values = {k: v for k, v in profile["modes"][mode].items() if k not in self.locked}\n'
+         '        return {**profile, "modes": {**profile["modes"], mode: values}}\n\n'
+         "    def set_lock(self, key, locked):\n"
+         '        """A locked setting is never adjusted by the advice or the room. By hand it still can be."""\n'
+         "        if key not in schema.PICTURE or not isinstance(locked, bool):\n"
+         '            raise ValueError("unknown setting")\n'
+         "        with self._changing:\n"
+         "            now = [k for k in self.locked if k != key] + ([key] if locked else [])\n"
+         "            self._save_locked(now or None)\n"
+         "            self.locked = now\n"
+         "        return {}\n\n"
+         "    def _device(self, key, inputs):\n"
+         "        found = next((i for i in inputs if devices.input_id(i) == key), None)\n"
+         '        return devices.device(found, self.devices, self.model) if found else {"kind": "", "style": None}\n\n'
+         "    def _overview(self, inputs, now):\n"
+         '        """Every input with its device and, per kind of signal, what differed from the guide when last seen."""\n'
+         "        rows = []\n"
+         "        for i in inputs:\n"
+         "            key, dev, signals = devices.input_id(i), devices.device(i, self.devices, self.model), []\n"
+         '            for signal in ("sdr", "hdr", "dolby"):\n'
+         "                picture = self.seen.get(key, signal)\n"
+         '                if not picture and signal not in devices.SIGNALS.get(dev["kind"], ("sdr", "hdr")):\n'
+         "                    continue\n"
+         '                one = {"signal": signal, "seen": bool(picture)}\n'
+         "                if picture:\n"
+         "                    guide = self._guide(picture, dev)\n"
+         '                    one["mode"] = devices.best_mode(self.profile, dev, picture["pictureMode"])\n'
+         '                    one["advised"] = bool(recommend.advice(guide, picture))\n'
+         '                    one["differs"] = [[k, picture[k], v] for k, v in recommend.differences(guide, picture).items()]\n'
+         "                signals.append(one)\n"
+         '            rows.append({"id": i["id"], "label": i["label"], "guessed": i["id"] not in self.devices,\n'
+         '                         "current": key == now, "signals": signals, **dev})\n'
+         "        return rows\n\n"
+         "    def _screen_size(self):\n"
+         '        """65 from "OLED65G39LA"; 0 when the TV does not tell. The HDR peak depends on it."""\n'
+         "        if self._size is None:\n"
+         "            try:\n"
+         '                name = self.tv.about().get("modelName") or ""\n'
+         "            except Exception as e:  # the next reading asks again\n"
+         '                log.info("could not ask the TV for its size: %r", e)\n'
+         "                return 0\n"
+         '            digits = name[4:6] if name.upper().startswith("OLED") else ""\n'
+         "            self._size = int(digits) if digits.isdigit() else 0\n"
+         "        return self._size\n\n"
+         "    def set_device(self, id, kind, style):\n"
+         '        """Remembers what is connected to an input. Changes nothing on the TV."""\n'
+         "        if kind not in devices.KINDS or style not in (None, *devices.STYLES):\n"
+         '            raise ValueError("unknown device")\n'
+         "        with self._changing:\n"
+         '            if id not in [i["id"] for i in self.tv.inputs()]:\n'
+         '                raise ValueError("unknown input")\n'
+         '            saved = {**self.devices, id: {"kind": kind, **({"style": style} if style else {})}}\n'
+         "            self._save_devices(saved)\n"
+         "            self.devices = saved\n"
+         "        return {}\n\n"
          "    def set_room(self, room):\n"
-         '        """Remembers how bright the room is and sets the OLED brightness of the current mode for it."""\n'
+         '        """Remembers how bright the room is and sets the OLED brightness and gamma of the current mode for it."""\n'
          "        if room not in ROOMS:\n"
          '            raise ValueError("unknown room")\n'
          "        self._identify()\n"
@@ -117,8 +190,12 @@ PATCHES = {
          "            if not both:\n"
          '                raise ValueError("no brightness for this picture mode")\n'
          "            value, refused = both[ROOMS.index(room)], []\n"
-         '            if str(picture["backlight"]) != str(value):\n'
-         '                refused = self._apply(self._slot(picture), picture, {"backlight": value})["refused"]\n'
+         '            want = {"backlight": value, "gamma": recommend.ROOM_GAMMA[room]}\n'
+         '            if want["gamma"] == "medium" and picture.get("gamma") == "mediumHavingLevel":  # that is 2.2 too\n'
+         '                want.pop("gamma")\n'
+         "            want = {k: v for k, v in want.items() if k in picture and k not in self.locked and str(picture[k]) != str(v)}\n"
+         "            if want:\n"
+         '                refused = self._apply(self._slot(picture), picture, want)["refused"]\n'
          "            self._save_room(room)\n"
          "            self.room = room\n"
          '        return {"refused": refused}\n\n'
@@ -136,19 +213,36 @@ PATCHES = {
          "            now = self._wait(lambda inputs: want in inputs, self.tv.inputs)\n"
          '        return {"refused": [] if want in now else [id]}\n\n'
          "    def _slot(self, picture):\n"),
+        ('"sources": p["sources"]} for k, p in', '"sources": p["sources"], "peak": p.get("peak", [])} for k, p in'),
         ("MAX_NAME = 40\n",
          'MAX_NAME = 40\nROOMS = ("dark", "bright")\nINPUT_ICONS = ("", "pc", "gameconsole", "streamingbox", "settopbox", "satellite", "bluray", "dvd", "hometheater",\n'
          '               "camera", "mobile")\n'),
     ],
-    # The room is kept per TV, next to its model.
+    "undo.py": [
+        ("    def changed_by_hand(",
+         "    def changes(self, key):\n"
+         '        """[[setting, value before, value written]] of what can be undone."""\n'
+         "        with self._lock:\n"
+         "            before = self.values(key)\n"
+         '            wrote = self._slots[key]["wrote"] if before else {}\n'
+         "            return [[k, v, wrote[k]] for k, v in before.items() if k in wrote and str(v) != str(wrote[k])]\n\n"
+         "    def changed_by_hand("),
+    ],
+    # The room, the devices and the locked settings are kept per TV, next to its model.
     "config.py": [
-        ('"model": tv.get("model")}\n', '"model": tv.get("model"),\n            **({"room": tv["room"]} if tv.get("room") else {})}\n'),
+        ('"model": tv.get("model")}\n', '"model": tv.get("model"),\n            **{k: tv[k] for k in ("room", "devices", "locked") if tv.get(k)}}\n'),
     ],
     "__main__.py": [
         ("config.update_tv(tv_id, model=model))\n",
          "config.update_tv(tv_id, model=model),\n"
          '                             room=tv.get("room"),\n'
-         '                             save_room=lambda room, tv_id=tv["id"]: config.update_tv(tv_id, room=room))\n'),
+         '                             save_room=lambda room, tv_id=tv["id"]: config.update_tv(tv_id, room=room),\n'
+         '                             saved_devices=tv.get("devices"),\n'
+         '                             save_devices=lambda saved, tv_id=tv["id"]: config.update_tv(tv_id, devices=saved),\n'
+         '                             locked=tv.get("locked"),\n'
+         '                             save_locked=lambda locked, tv_id=tv["id"]: config.update_tv(tv_id, locked=locked),\n'
+         '                             seen=Seen(data / f"seen-{tv[\'id\']}.json"))\n'),
+        ("from .app import App, Home\n", "from .app import App, Home\nfrom .devices import Seen\n"),
     ],
     # The pretend TV of --demo can do it too.
     "fake_tv.py": [
@@ -171,11 +265,15 @@ PATCHES = {
         ('  <div id="aboutBox" hidden>',
          '  <div id="inputsBox" hidden><h2 data-i18n="inputs"></h2><div class="card" id="inputs"></div></div>\n'
          '  <div id="aboutBox" hidden>'),
-        ("const LANG_KEY = 'tv-lang';\n", INPUTS + ROOM + "const LANG_KEY = 'tv-lang';\n"),
+        ("const LANG_KEY = 'tv-lang';\n", INPUTS + ROOM + CHANGES + DEVICES + "const LANG_KEY = 'tv-lang';\n"),
         ("  tvs = s.tvs; tv = s.tv;\n", "  tvs = s.tvs; tv = s.tv; inputs = s.inputs;\n"),
         ("  $('#aboutBox').hidden = true;\n", "  $('#aboutBox').hidden = $('#inputsBox').hidden = true;\n"),
+        ("$('#nowBox').hidden = true; }\n", "$('#nowBox').hidden = $('#devicesBox').hidden = true; }\n"),
+        ('  <div id="pinnedBox" hidden>',
+         '  <div id="devicesBox" hidden><h2 data-i18n="devices"></h2><div class="card" id="devices"></div></div>\n\n'
+         '  <div id="pinnedBox" hidden>'),
         ("  if (!model?.key) $('#advice span').textContent = T.ui.modelNeeded;\n",
-         "  if (advice?.pc) $('#advice span').textContent = T.ui.pcGames + ': ' + $('#advice span').textContent;\n"
+         "  if (advice?.kind) $('#advice span').textContent = deviceName(advice.kind) + ': ' + $('#advice span').textContent;\n"
          "  if (!model?.key) $('#advice span').textContent = T.ui.modelNeeded;\n"),
         ("  $('#advice').hidden = !n && !advice?.undo && !!model?.key;\n",
          "  const mode = advice?.mode;\n"
@@ -184,15 +282,19 @@ PATCHES = {
          "    if (mode) hint.textContent = T.ui.advised + optionName('pictureMode', mode);\n"
          "  }\n"
          "  $('#bestMode').hidden = !mode;\n"
-         "  if (mode) $('#bestMode').textContent = T.ui.switchTo.replace('%', optionName('pictureMode', mode));\n"
-         "  $('#bestMode').onclick = () => change('pictureMode', mode, $('label[data-key=pictureMode]').closest('.row'));\n"
-         "  $('#advice').hidden = !n && !mode && !advice?.undo && !!model?.key;\n"),
+         "  if (mode) $('#bestMode').textContent = T.ui.perfect.replace('%', optionName('pictureMode', mode));\n"
+         "  $('#bestMode').onclick = perfect;\n"
+         "  $('#advice').hidden = !n && !mode && !advice?.undo && !!model?.key;\n"
+         "  if (mode) $('#apply').textContent = T.ui.applyHere;\n"
+         "  renderChanges(wanted);\n"),
+        ('id="undo"></button></div>', 'id="undo"></button><div id="changes" style="flex-basis:100%"></div></div>'),
+        ("  const pinned = pins.filter", "  for (const [k, r] of rows) if (k in options) addLock(r, k);\n  const pinned = pins.filter"),
         ('<button type="button" id="apply"></button>',
-         '<button type="button" id="bestMode" hidden></button><button type="button" id="apply"></button>'),
-        ("  advice = s.advice;\n", "  advice = s.advice; room = s.room;\n"),
+         '<button type="button" id="bestMode" style="text-align:left" hidden></button><button type="button" id="apply"></button>'),
+        ("  advice = s.advice;\n", "  advice = s.advice; room = s.room; devices = s.devices; size = s.size; locked = s.locked || [];\n"),
         ("  $('#picture').replaceChildren(...rest(k => !isMode(k)));\n",
          "  $('#picture').replaceChildren(...(room ? [roomRow()] : []), ...rest(k => !isMode(k)));\n"),
-        ("function renderAbout() {\n", "function renderAbout() {\n  renderInputs();\n"),
+        ("function renderAbout() {\n", "function renderAbout() {\n  renderInputs(); renderDevices();\n"),
     ],
 }
 for name, changes in PATCHES.items():
@@ -218,9 +320,11 @@ for year, spec in raw["years"].items():
         if int(year) >= guide["warm"]["from"]:
             spec["change"] = {", ".join(guide["modes"]): {"colorTemperature": guide["warm"]["colorTemperature"]}}
 for name, model in raw["models"].items():
+    model["peak"] = guide["peak"].get(name, [])
     if model["year"] >= 2022:
         for key in ("source", "change", "note"):
             model.pop(key, None)
         model["room"] = guide["room"].get(name, {})
 path.write_text(json.dumps(raw, ensure_ascii=False, indent=2), encoding="utf-8")
+(ROOT / "devices.py").write_text((HERE / "devices.py").read_text(encoding="utf-8"), encoding="utf-8")
 print("patched")

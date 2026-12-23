@@ -9,8 +9,13 @@ This repository only packages it. All the real work is in the original project, 
 - **Runs in Home Assistant** behind its login (Ingress), for admins only. No open port.
 - **HDMI inputs:** change the icon and name of each input. The icon "PC" turns on the TV's PC mode, for full color resolution (chroma 4:4:4) on a computer.
 - **Advice from another guide:** for models from 2022 on, the values come from the [Recommended Settings Guide for LG OLED TV](https://docs.google.com/spreadsheets/d/e/2PACX-1vQ_-y8FEqZwFatfvwnScaiu89WJkYx0M_8UsKqiOlx7e6HpWJ8swTGBu1pg-jqTSewuLPkRrd-n5qkN/pubhtml), as of December 2026 ([guide.json](picture_tuner/guide.json)). It aims at accurate colors. Older models keep the original's advice.
-- **Dark or bright room:** one tap sets the OLED brightness of the current SDR mode to the guide's value for about 100 or 200 nits, and the advice follows. HDR always stays at full brightness. Shown for the models whose brightness the guide names.
-- **Advice for PCs:** on an input with the icon "PC" the page follows the guide's PC table, for example HGIG in HDR instead of tone mapping off. On the G3 and G4 it also recommends Filmmaker mode, which is brighter than Game Optimizer; the guide itself generally prefers Game Optimizer. The TV's own menu offers HGIG only in Game Optimizer. Not yet confirmed on a real TV.
+- **My devices:** each HDMI input is a PC, Switch 2, PS5, Xbox, other console or film source, guessed from its name and icon and changeable. The advice follows the device, for example HGIG in HDR for games. Per device you see whether SDR, HDR and Dolby Vision match the guide. The TV only tells the picture mode in use, so each signal has to run once.
+- **One tap, but never by itself:** a button switches to the recommended picture mode and sets all its values. Nothing is changed without a tap.
+- **Every change is listed** with its old and new value, before and after.
+- **Never adjust:** the lock next to a setting keeps the advice and the room button away from it.
+- **What to set on the device:** the guide's steps for the console or PC, with the HDR numbers for your model and screen size.
+- **Filmmaker or Game Optimizer** for games, per device. On the G3 and G4 Filmmaker is the default because it is brighter; elsewhere it is Game Optimizer, which the guide generally prefers. The TV's own menu offers HGIG only in Game Optimizer; whether it works in Filmmaker is not yet confirmed on a real TV.
+- **Dark or bright room:** one tap sets the OLED brightness (about 100 or 200 nits) and gamma (BT.1886 or 2.2) of the current SDR mode to the guide's values, and the advice follows. HDR always stays at full brightness. Shown for the models whose brightness the guide names.
 - **German translation**, next to English and Russian.
 
 The version is pinned: the app downloads one fixed commit of the original while it is built.
