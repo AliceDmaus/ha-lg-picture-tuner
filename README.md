@@ -2,6 +2,8 @@
 
 A Home Assistant app (add-on) that puts [webOS Picture Tuner](https://github.com/Chekushkin/webos-picture-tuner) by Eduard Macarov into the sidebar: the picture settings of your LG OLED on one page, with advice for your model that you can apply and undo with one tap.
 
+![The page on a phone: what is playing, what would change, and the settings](docs/screenshot.png)
+
 This repository only packages it. All the real work is in the original project, and the TV control comes from [bscpylgtv](https://github.com/chros73/bscpylgtv).
 
 ## What is different from the original
