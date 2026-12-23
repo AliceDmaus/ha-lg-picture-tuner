@@ -13,8 +13,10 @@ This repository only packages it. All the real work is in the original project, 
 - **One tap, but never by itself:** a button switches to the recommended picture mode and sets all its values. Nothing is changed without a tap.
 - **Every change is listed** with its old and new value, before and after.
 - **Never adjust:** the lock next to a setting keeps the advice and the room button away from it.
+- **Follows the TV live** while the page is open: input, signal and values changed with the remote show up within seconds.
+- **Frame rate, VRR and resolution:** the TV does not tell them to other programs. A button opens LG's own display on the TV instead, by pressing the green button several times. Not yet confirmed on a real TV.
 - **What to set on the device:** the guide's steps for the console or PC, with the HDR numbers for your model and screen size.
-- **Filmmaker or Game Optimizer** for games, per device. On the G3 and G4 Filmmaker is the default because it is brighter; elsewhere it is Game Optimizer, which the guide generally prefers. The TV's own menu offers HGIG only in Game Optimizer; whether it works in Filmmaker is not yet confirmed on a real TV.
+- **Filmmaker or Game Optimizer** for games, per device. On the G3 and G4 Filmmaker is the default because it is brighter; elsewhere it is Game Optimizer, which the guide generally prefers. The TV's own menu offers HGIG only in Game Optimizer, but a G3 accepts it in Filmmaker too when it is set from here.
 - **Dark or bright room:** one tap sets the OLED brightness (about 100 or 200 nits) and gamma (BT.1886 or 2.2) of the current SDR mode to the guide's values, and the advice follows. HDR always stays at full brightness. Shown for the models whose brightness the guide names.
 - **German translation**, next to English and Russian.
 

@@ -9,6 +9,7 @@ GERMAN = (HERE / "deutsch.js").read_text(encoding="utf-8")
 INPUTS = (HERE / "inputs.js").read_text(encoding="utf-8")
 ROOM = (HERE / "room.js").read_text(encoding="utf-8")
 CHANGES = (HERE / "changes.js").read_text(encoding="utf-8")
+LIVE = (HERE / "live.js").read_text(encoding="utf-8")
 DEVICES = (HERE / "devices.js").read_text(encoding="utf-8")
 PATCHES = {
     "server.py": [
@@ -31,6 +32,16 @@ PATCHES = {
          '        if isinstance(inputs, list):\n'
          '            s["inputs"] = [input_row(i) for i in inputs if str(i.get("id")).startswith("HDMI_")]\n'
          '        if not isinstance(app, Exception):\n            s["now"]'),
+        ("    def screen(self, on):\n",
+         "    def frame_info(self):\n"
+         '        """LG\'s own display of frame rate and VRR: the green button, pressed several times in a row."""\n'
+         "        async def press(client):\n"
+         "            for _ in range(FRAME_INFO_PRESSES):\n"
+         '                await client.button("GREEN")\n'
+         "                await asyncio.sleep(0.12)\n"
+         "        self.run(self._ask(press, retry=False))\n\n"
+         "    def screen(self, on):\n"),
+        ("IDLE_SECONDS = 60\n", "IDLE_SECONDS = 60\nFRAME_INFO_PRESSES = 7\n"),
         ("    def set_sound_mode(self, mode):\n",
          "    def inputs(self):\n"
          "        rows = self.run(self._ask(lambda c: c.get_inputs()))\n"
@@ -214,6 +225,7 @@ PATCHES = {
          '        return {"refused": [] if want in now else [id]}\n\n'
          "    def _slot(self, picture):\n"),
         ('"sources": p["sources"]} for k, p in', '"sources": p["sources"], "peak": p.get("peak", [])} for k, p in'),
+        ('"screen_on": lambda', '"frame_info": self.tv.frame_info, "screen_on": lambda'),
         ("MAX_NAME = 40\n",
          'MAX_NAME = 40\nROOMS = ("dark", "bright")\nINPUT_ICONS = ("", "pc", "gameconsole", "streamingbox", "settopbox", "satellite", "bluray", "dvd", "hometheater",\n'
          '               "camera", "mobile")\n'),
@@ -248,6 +260,7 @@ PATCHES = {
     "fake_tv.py": [
         ("    async def get_inputs(self): return INPUTS\n",
          "    async def get_inputs(self): return INPUTS\n"
+         "    async def button(self, name): self.pressed = getattr(self, 'pressed', []) + [name]\n"
          "    async def set_device_info_luna(self, id, icon, label):\n"
          '        next(i for i in INPUTS if i["id"] == id).update(icon=f"http://tv/{icon}.png", label=label)\n'),
     ],
@@ -265,7 +278,19 @@ PATCHES = {
         ('  <div id="aboutBox" hidden>',
          '  <div id="inputsBox" hidden><h2 data-i18n="inputs"></h2><div class="card" id="inputs"></div></div>\n'
          '  <div id="aboutBox" hidden>'),
-        ("const LANG_KEY = 'tv-lang';\n", INPUTS + ROOM + CHANGES + DEVICES + "const LANG_KEY = 'tv-lang';\n"),
+        ("const LANG_KEY = 'tv-lang';\n", INPUTS + ROOM + CHANGES + DEVICES + LIVE + "const LANG_KEY = 'tv-lang';\n"),
+        # The page follows the TV: a quiet reading draws only what is new, and not under the person's fingers.
+        ("async function show() {\n", "async function show(quiet) {\n"),
+        ("  if (started !== epoch) return;\n  lastLoad",
+         "  if (started !== epoch) return;\n"
+         "  const text = JSON.stringify(s);\n"
+         "  if (quiet && (text === lastState || inUse())) return;\n"
+         "  lastState = text;\n"
+         "  lastLoad"),
+        ("applyLang();\nload().catch(e => status(T => T.ui.error + e.message, true));\n",
+         "applyLang();\nload().catch(e => status(T => T.ui.error + e.message, true)).finally(() => setTimeout(live, LIVE_SECONDS * 1000));\n"),
+        ("    [T.ui.soundMode, values.soundMode &&", "    ...moreNow(),\n    [T.ui.soundMode, values.soundMode &&"),
+        ("  $('#nowBox').hidden = false;\n", "  if (now.input) $('#now').append(frameRow());\n  $('#nowBox').hidden = false;\n"),
         ("  tvs = s.tvs; tv = s.tv;\n", "  tvs = s.tvs; tv = s.tv; inputs = s.inputs;\n"),
         ("  $('#aboutBox').hidden = true;\n", "  $('#aboutBox').hidden = $('#inputsBox').hidden = true;\n"),
         ("$('#nowBox').hidden = true; }\n", "$('#nowBox').hidden = $('#devicesBox').hidden = true; }\n"),
