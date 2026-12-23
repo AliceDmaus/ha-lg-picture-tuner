@@ -18,7 +18,7 @@ This repository only packages it. All the real work is in the original project, 
 - **What to set on the device:** the guide's steps for the console or PC, with the HDR numbers for your model and screen size.
 - **Filmmaker or Game Optimizer** for games, per device. On the G3 and G4 Filmmaker is the default because it is brighter; elsewhere it is Game Optimizer, which the guide generally prefers. The TV's own menu offers HGIG only in Game Optimizer, but a G3 accepts it in Filmmaker too when it is set from here.
 - **Dark or bright room:** one tap sets the OLED brightness (about 100 or 200 nits) and gamma (BT.1886 or 2.2) of the current SDR mode to the guide's values, and the advice follows. HDR always stays at full brightness. Shown for the models whose brightness the guide names.
-- **Grouped like the TV's own menu:** Brightness, Color and Clarity, in the same order.
+- **Grouped like the TV's own menu:** Brightness, Color and Clarity, in the same order. Dynamic Color, Motion Eye Care and Energy Saving are always advised off and only show up while one of them is on.
 - **English and German** instead of English and Russian.
 - **No power switches** on the page. Home Assistant's own LG webOS TV integration can turn the TV on and off.
 

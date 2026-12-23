@@ -1,11 +1,13 @@
 // The picture settings in groups, in the order of the TV's own menu (Picture > Advanced Settings, seen on a G3).
-Object.assign(I18N.en.ui, { groupBrightness: 'Brightness', groupColor: 'Color', groupClarity: 'Clarity', groupOther: 'More' });
-Object.assign(I18N.de.ui, { groupBrightness: 'Helligkeit', groupColor: 'Farbe', groupClarity: 'Klarheit', groupOther: 'Weitere' });
+Object.assign(I18N.en.ui, { groupBrightness: 'Brightness', groupColor: 'Color', groupClarity: 'Clarity', groupOther: 'More', groupOff: 'Should be off' });
+Object.assign(I18N.de.ui, { groupBrightness: 'Helligkeit', groupColor: 'Farbe', groupClarity: 'Klarheit', groupOther: 'Weitere', groupOff: 'Sollte aus sein' });
 const GROUPS = {
   groupBrightness: ['backlight', 'contrast', 'brightness', 'dynamicContrast', 'hdrDynamicToneMapping', 'peakBrightness', 'gamma'],
   groupColor: ['color', 'tint', 'colorGamut', 'colorTemperature'],
   groupClarity: ['sharpness', 'superResolution', 'noiseReduction', 'mpegNoiseReduction', 'smoothGradation', 'realCinema', 'truMotionMode'],
 };
+// Automatic picture changes nobody wants here: shown only while one is on, or locked so that it can be unlocked.
+const ALWAYS_OFF = ['dynamicColor', 'motionEyeCare', 'energySaving'];
 
 /** A heading and a card per group. What no group names comes last, so a new setting is never lost. The room buttons set the brightness. */
 function groupCards(rows) {
@@ -16,6 +18,8 @@ function groupCards(rows) {
     keys.forEach(k => left.delete(k));
     card(title, title === 'groupBrightness' && room ? [roomRow(), ...mine] : mine);
   }
+  card('groupOff', ALWAYS_OFF.filter(k => left.has(k) && (values[k] !== 'off' || locked.includes(k))).map(k => left.get(k)));
+  ALWAYS_OFF.forEach(k => left.delete(k));
   card('groupOther', [...left.values()]);
   return out;
 }
