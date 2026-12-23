@@ -9,7 +9,9 @@ This repository only packages it. All the real work is in the original project, 
 - **Runs in Home Assistant** behind its login (Ingress), for admins only. No open port.
 - **Pairs with newer LG firmware.** Current firmware rejects the signature that many LG tools send (`403 Pairing rejected: blacklisted certificate detected`), so no request ever shows up on the TV. Here the signature is left out and you grant the permissions on the TV yourself.
 - **HDMI inputs:** change the icon and name of each input. The icon "PC" turns on the TV's PC mode, for full color resolution (chroma 4:4:4) on a computer.
-- **Advice for PC games:** on an input with the icon "PC" the page shows the advice for games in every picture mode, for example HGIG in HDR instead of tone mapping off. On the G3 and G4 it also recommends Filmmaker mode, which is brighter than Game Optimizer; the TV's own menu offers HGIG only in Game Optimizer. Not yet confirmed on a real TV.
+- **Advice from another guide:** for models from 2022 on, the values come from the [Recommended Settings Guide for LG OLED TV](https://docs.google.com/spreadsheets/d/e/2PACX-1vQ_-y8FEqZwFatfvwnScaiu89WJkYx0M_8UsKqiOlx7e6HpWJ8swTGBu1pg-jqTSewuLPkRrd-n5qkN/pubhtml), as of December 2026 ([guide.json](picture_tuner/guide.json)). It aims at accurate colors. Older models keep the original's advice.
+- **Dark or bright room:** one tap sets the OLED brightness of the current SDR mode to the guide's value for about 100 or 200 nits, and the advice follows. HDR always stays at full brightness. Shown for the models whose brightness the guide names.
+- **Advice for PCs:** on an input with the icon "PC" the page follows the guide's PC table, for example HGIG in HDR instead of tone mapping off. On the G3 and G4 it also recommends Filmmaker mode, which is brighter than Game Optimizer; the guide itself generally prefers Game Optimizer. The TV's own menu offers HGIG only in Game Optimizer. Not yet confirmed on a real TV.
 - **German translation**, next to English and Russian.
 
 The version is pinned: the app downloads one fixed commit of the original while it is built.

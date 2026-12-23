@@ -1,0 +1,53 @@
+{
+  "about": [
+    "Advice for the models from 2022 on, from the spreadsheet named in 'source'. patch.py puts it in place of the original's.",
+    "Tables: 'Video Settings' for every input, 'Settings - PC/Console' for the game modes and inputs with the PC icon.",
+    "Filmmaker, expert2 (ISF dark) and the Dolby/HDR cinema modes: dark room. expert1 (ISF bright): gamma for a bright room.",
+    "What the sheet calls optional and inaccurate is not advised. Where it allows several values, the app accepts them."
+  ],
+  "source": {
+    "name": "Recommended Settings Guide for LG OLED TV",
+    "url": "https://docs.google.com/spreadsheets/d/e/2PACX-1vQ_-y8FEqZwFatfvwnScaiu89WJkYx0M_8UsKqiOlx7e6HpWJ8swTGBu1pg-jqTSewuLPkRrd-n5qkN/pubhtml"
+  },
+  "blocks": {
+    "sheet all": {
+      "brightness": 50, "color": 50, "tint": 0, "sharpness": 0, "colorTemperature": -50,
+      "dynamicContrast": "off", "energySaving": "off", "motionEyeCare": "off", "truMotionMode": "off",
+      "noiseReduction": "off", "mpegNoiseReduction": "off", "smoothGradation": "off", "superResolution": "off"
+    },
+    "sheet sdr": { "contrast": 85, "peakBrightness": "off", "colorGamut": "auto", "gamma": "high2" },
+    "sheet hdr": {
+      "backlight": 100, "contrast": 100, "peakBrightness": "high", "colorGamut": "auto", "hdrDynamicToneMapping": "off"
+    },
+    "sheet dolby": { "backlight": 100, "contrast": 100, "peakBrightness": "high" },
+    "sheet game": { "color": 55, "realCinema": "off" }
+  },
+  "modes": {
+    "filmMaker, expert2": { "use": ["sheet all", "sheet sdr"] },
+    "expert1": { "use": ["sheet all", "sheet sdr"], "set": { "gamma": "medium" } },
+    "game": { "use": ["sheet all", "sheet sdr", "sheet game"] },
+    "hdrFilmMaker, hdrCinema, hdrCinemaBright": { "use": ["sheet all", "sheet hdr"] },
+    "hdrGame": { "use": ["sheet all", "sheet hdr", "sheet game"], "set": { "hdrDynamicToneMapping": "HGIG" } },
+    "dolbyHdrCinema, dolbyHdrCinemaBright": { "use": ["sheet all", "sheet dolby"] },
+    "dolbyHdrGame": { "use": ["sheet all", "sheet dolby", "sheet game"] }
+  },
+  "warm": { "from": 2025, "colorTemperature": -40 },
+  "room": {
+    "about": [
+      "OLED brightness in SDR as [dark room, bright room], from the sheet's table in footnote 3: 100 and 200 nits.",
+      "In a bright room the sheet allows up to 100, so more than the value here counts as right too.",
+      "film: Filmmaker, expert1 and expert2. game: Game Optimizer. Models the sheet does not name have none."
+    ],
+    "B4": { "film": [27, 63], "game": [42, 100] },
+    "C2": { "film": [27, 63], "game": [42, 100] },
+    "C3": { "film": [27, 63], "game": [42, 100] },
+    "C4": { "film": [27, 63], "game": [42, 100] },
+    "C5": { "film": [27, 63], "game": [42, 100] },
+    "C6": { "film": [27, 63], "game": [42, 100] },
+    "G2": { "film": [27, 63], "game": [42, 100] },
+    "G3": { "film": [20, 47], "game": [27, 63] },
+    "G4": { "film": [20, 47], "game": [27, 63] },
+    "G5": { "film": [16, 37], "game": [16, 37] },
+    "G6": { "film": [16, 37] }
+  }
+}
