@@ -304,6 +304,11 @@ PATCHES = {
         ('  <h2 data-i18n="power"></h2>\n  <div class="card">', '  <h2 data-i18n="power" hidden></h2>\n  <div class="card" hidden>'),
         # The picture settings in the groups of the TV's menu, from groups.js.
         ('<h2 data-i18n="picture"></h2><div class="card" id="picture"></div>', '<div id="picture"></div>'),
+        ("function optionName(key, o) { return ", "function optionName(key, o) { return key === 'colorTemperature' ? warmth(o) : "),
+        ("el('output', { textContent: current })", "el('output', { textContent: optionName(key, current) })"),
+        ("  inp.oninput = () => out.textContent = inp.value;\n", "  inp.oninput = () => out.textContent = optionName(key, inp.value);\n"),
+        ("    if (values) out.textContent = inp.value = values[key];\n",
+         "    if (values) out.textContent = optionName(key, inp.value = values[key]);\n"),
         # Room for "Filmische Bewegung".
         ('  select { font:inherit; padding:6px 8px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--fg); max-width:55%; }\n', '  select { font:inherit; padding:6px 8px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--fg); max-width:62%; }\n'),
         # The card with the HDMI inputs, from inputs.js.

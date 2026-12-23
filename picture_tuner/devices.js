@@ -47,7 +47,7 @@ const STEPS = {
       `RTX HDR instead of Auto HDR, if you want it. Peak: ${forPeak(n => `${n} nits`)}, middle grey 44, contrast +25, saturation −25`],
     video: () => ['Do not give this input the icon “PC”: that turns off the film processing'],
     game: 'TV menu for this input: HDMI Deep Color 4K, VRR on, ALLM on',
-    hgig: 'The numbers are for HGIG, which this page sets in HDR. If the TV refuses it, set % instead.',
+    hgig: 'The numbers are for HGiG, which this page sets in HDR. If the TV refuses it, set % instead.',
   },
   de: {
     switch2: () => ['Auflösung: Automatisch, 120-Hz-Ausgabe: Ein, RGB-Bereich: Automatisch', 'HDR-Ausgabe: Nur kompatible Software',
@@ -62,7 +62,7 @@ const STEPS = {
       `Wenn du RTX HDR statt Auto HDR willst. Spitze: ${forPeak(n => `${n} Nits`)}, Mittelgrau 44, Kontrast +25, Sättigung −25`],
     video: () => ['Gib diesem Eingang nicht das Symbol „PC“, das schaltet die Filmverarbeitung ab'],
     game: 'TV-Menü für diesen Eingang: HDMI Deep Color 4K, VRR ein, ALLM ein',
-    hgig: 'Die Zahlen gelten mit HGIG, das diese Seite bei HDR setzt. Lehnt der TV es ab, stell stattdessen % ein.',
+    hgig: 'Die Zahlen gelten mit HGiG, das diese Seite bei HDR setzt. Lehnt der TV es ab, stell stattdessen % ein.',
   },
 };
 

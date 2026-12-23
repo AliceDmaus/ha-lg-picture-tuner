@@ -30,7 +30,7 @@
       sharpness: ['Schärfe anpassen'], colorTemperature: ['Farbtemperatur', 'Minus ist wärmer, Plus ist kühler'],
       gamma: ['Gamma'], colorGamut: ['Farbumfang'], dynamicContrast: ['Automatischer Dynamischer Kontrast'],
       dynamicColor: ['Dynamische Farbe'], peakBrightness: ['Größte Helligkeit'],
-      hdrDynamicToneMapping: ['HDR Dynamic Tone Mapping', 'dynamische Helligkeitsanpassung'], noiseReduction: ['Rauschunterdrückung'],
+      hdrDynamicToneMapping: ['Dynamic Tone Mapping', 'nur bei HDR'], noiseReduction: ['Rauschunterdrückung'],
       mpegNoiseReduction: ['MPEG-Rauschunterdrückung'], smoothGradation: ['Glatte Abstufung'],
       superResolution: ['Super Resolution'], realCinema: ['Echtes Kino', 'richtige Bildrate für Filme'],
       truMotionMode: ['TruMotion', 'glättet Bewegung'],
@@ -39,9 +39,9 @@
     options: { off:'Aus', on:'Ein', low:'Niedrig', medium:'Mittel', high:'Hoch', auto:'Auto',
       min:'Minimum', med:'Mittel', max:'Maximum' },
     keyOptions: {
-      pictureMode: modeNames({ vivid:'Lebhaft', normal:'Standard', eco:'Eco', cinema:'Kino', sports:'Sport',
-        game:'Spieloptimierung', filmMaker:'FILMMAKER MODE', expert1:'Experte, heller Raum', expert2:'Experte, dunkler Raum',
-        cinemaBright:'Heimkino', photo:'Foto', personalized:'Personalisiert', creator:'Creator', effect:'HDR-Effekt' }),
+      pictureMode: modeNames({ vivid:'Lebhaft', normal:'Standard', eco:'Autom. Energiesparen', cinema:'Kino', sports:'Fußball',
+        game:'Spiele-Optimierer', filmMaker:'FILMMAKER MODE', expert1:'Experte, heller Raum', expert2:'Experte, dunkler Raum',
+        cinemaBright:'Kino-Home', photo:'Foto', personalized:'Personalisiertes Bild', creator:'Creator', effect:'HDR-Effekt' }),
       soundMode: { aiSoundPlus:'AI Sound', standard:'Standard', movie:'Kino', clearVoice:'Klare Stimme', music:'Musik',
         sports:'Sport', game:'Spieloptimierung', news:'Nachrichten' },
       gamma: { low:'1.9', medium:'2.2', mediumHavingLevel:'2.2', high1:'2.4', high2:'BT.1886' },
@@ -54,8 +54,8 @@
     info: {
       pictureMode: `Ein Paket aus allen Bildeinstellungen. Jeder Modus merkt sich eigene Werte, beim Wechsel ändern sich also
 auch die anderen Einstellungen. <b>FILMMAKER MODE</b> zeigt den Film so, wie er gedacht ist, ohne „Verbesserungen“: am besten für Filme.
-<b>Experte</b> sind genaue ISF-Modi für helle und dunkle Räume. <b>Kino</b> ist etwas heller, <b>Heimkino</b> noch heller,
-für beleuchtete Räume. <b>Spieloptimierung</b> hat die geringste Verzögerung für Konsolen. <b>Lebhaft</b> ist so hell und
+<b>Experte</b> sind genaue ISF-Modi für helle und dunkle Räume. <b>Kino</b> ist etwas heller, <b>Kino-Home</b> noch heller,
+für beleuchtete Räume. <b>Spiele-Optimierer</b> hat die geringste Verzögerung für Konsolen. <b>Lebhaft</b> ist so hell und
 bunt wie möglich, aber unnatürlich. Für HDR und Dolby Vision hat der Fernseher eigene Modi.`,
       soundMode: `Klangbearbeitung für die eingebauten Lautsprecher. Bei <b>AI Sound</b> passt der Fernseher den Ton an den
 Inhalt an. Die übrigen sind feste Voreinstellungen (Filme, Musik, Sport, Spiele). Geht der Ton an eine Soundbar oder einen
@@ -71,7 +71,7 @@ in allen Modi eines Signals (bei einem C2 mit HDR war das so). Tipp: Aus.`,
 Bildschirmhelligkeit heißt „Helligkeit der OLED-Pixel“. Tipp: 50. Wirkt Schwarz grau, prüfe zuerst den Videobereich
 (Video Range) am Zuspieler.`,
       colorTemperature: `Der Farbstich von Weiß. Minus ist wärmer (gelblich), Plus ist kühler (bläulich). Das Referenzweiß für
-Filme und Serien (D65) trifft bei LG am ehesten „Warm 50“, hier also −50, seit 2025 „Warm 40“ (−40). Kühles Weiß wirkt
+Filme und Serien (D65) trifft bei LG am ehesten „Warm 50“, seit 2025 „Warm 40“. Kühles Weiß wirkt
 heller, verfälscht aber Hauttöne.`,
       gamma: `Wie sich die Helligkeit zwischen Dunkel und Hell verteilt. Eine kleinere Zahl macht Mitteltöne und Schatten
 heller, eine größere dunkler und kontrastreicher. <b>2.2</b> passt für helle Räume, <b>2.4</b> oder <b>BT.1886</b> für
@@ -87,7 +87,7 @@ fällt die automatische Begrenzung bei hellen Szenen mehr auf. Bei normalem Vide
 gleichmäßiger.`,
       hdrDynamicToneMapping: `Nur für HDR. Der Fernseher passt die Helligkeit jeder Szene an das an, was der Bildschirm kann.
 <b>Ein</b>: HDR ist heller und knackiger, vor allem tagsüber, weicht aber vom gedachten Bild ab. <b>Aus</b>: genauer.
-<b>HGIG</b> ist für Spiele: Die Konsole übernimmt das Tone Mapping (HDR an der Konsole selbst einrichten). Keine Wirkung bei
+<b>HGiG</b> ist für Spiele: Die Konsole übernimmt das Tone Mapping (HDR an der Konsole selbst einrichten). Keine Wirkung bei
 Dolby Vision, das eigene Metadaten mitbringt.`,
       noiseReduction: `Glättet Rauschen und Körnung. Hilft bei schwachem Signal und alten Aufnahmen, macht gute Quellen aber
 unscharf und entfernt Filmkorn. Tipp: Aus, bei verrauschten Quellen „Niedrig“.`,
