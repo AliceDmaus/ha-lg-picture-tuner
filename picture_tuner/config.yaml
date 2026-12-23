@@ -1,5 +1,5 @@
 name: LG Picture Tuner
-version: "2026.12.23.6"
+version: "2026.12.23.7"
 # Ready-made image: without it, Home Assistant builds the app itself and puts the whole image into every backup.
 # Before raising "version", run .github/workflows/build-image.yml with the new version.
 image: ghcr.io/alicedmaus/lg-picture-tuner-{arch}
