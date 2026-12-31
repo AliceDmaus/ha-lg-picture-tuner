@@ -28,8 +28,8 @@ function peaks() {
 }
 
 /** "1500 nits = 142 clicks"; without a known peak the guide's rule by eye. */
-function forPeak(text) {
-  const byEye = { en: 'until the symbol just disappears', de: 'bis das Symbol gerade verschwindet' }[lang];
+function forPeak(text, unknown) {
+  const byEye = unknown || { en: 'until the symbol just disappears', de: 'bis das Symbol gerade verschwindet' }[lang];
   return peaks().map(([where, nits]) => text(nits) + where).join(', ') || byEye;
 }
 
@@ -44,10 +44,15 @@ const STEPS = {
       `Calibrate HDR for games. Minimum 0, both maximum values: ${forPeak(n => `${n} nits`)}`],
     pc: () => ['Windows: HDR and Auto HDR on, SDR content brightness 0 %, variable refresh rate on', 'Graphics driver: RGB, full range, 10 bit',
       `Windows HDR Calibration app. Minimum 0, both maximum values: ${forPeak(n => n > 2000 ? `2050 (stands for ${n} nits)` : `${n} nits`)}, saturation unchanged`,
-      `RTX HDR instead of Auto HDR, if you want it. Peak: ${forPeak(n => `${n} nits`)}, middle grey 44, contrast +25, saturation −25`],
+      `RTX HDR instead of Auto HDR, if you want it. Peak: ${forPeak(n => `${n} nits`)}, middle grey 44, contrast +25, saturation −25`,
+      'Limit the frame rate in the driver: 116 fps at 120 Hz, 138 at 144 Hz, 157 at 165 Hz. Vertical sync on in the driver, off in the game'],
     video: () => ['Do not give this input the icon “PC”: that turns off the film processing'],
-    game: 'TV menu for this input: HDMI Deep Color 4K, VRR on, ALLM on',
+    game: 'TV menu for this input, where your model has it: HDMI Deep Color 4K, VRR, ALLM and Quick Frame Transport on, Quick Media Switching off, Prevent Input Delay: Boost',
+    pass444: kind => '4:4:4 Pass Through: on' + (kind === 'pc' ? '' : '. Leave it off if you also watch films on the console'),
+    inGame: () => `In the game, if it asks: highest brightness ${forPeak(n => `${n} nits`, 'as calibrated on the device')}, paper white 203 nits`,
     hgig: 'The numbers are for HGiG, which this page sets in HDR. If the TV refuses it, set % instead.',
+    bright: 'HDR games too dark in a bright room? Set Dynamic Tone Mapping to on, which is less accurate, and % on the device.',
+    once: 'Once in the TV menu: turn off Adjust Logo Brightness, AI Picture Pro, AI Genre Selection and AI Brightness. Without the logo dimming, still images can burn in sooner.',
   },
   de: {
     switch2: () => ['Auflösung: Automatisch, 120-Hz-Ausgabe: Ein, RGB-Bereich: Automatisch', 'HDR-Ausgabe: Nur kompatible Software',
@@ -59,10 +64,15 @@ const STEPS = {
       `HDR für Spiele kalibrieren. Minimum 0, beide Maximalwerte: ${forPeak(n => `${n} Nits`)}`],
     pc: () => ['Windows: HDR und Auto HDR an, Helligkeit für SDR-Inhalte 0 %, variable Bildwiederholrate an', 'Grafiktreiber: RGB, voller Bereich, 10 Bit',
       `App „Windows HDR Calibration“. Minimum 0, beide Maximalwerte: ${forPeak(n => n > 2000 ? `2050 (steht für ${n} Nits)` : `${n} Nits`)}, Sättigung unverändert`,
-      `Wenn du RTX HDR statt Auto HDR willst. Spitze: ${forPeak(n => `${n} Nits`)}, Mittelgrau 44, Kontrast +25, Sättigung −25`],
+      `Wenn du RTX HDR statt Auto HDR willst. Spitze: ${forPeak(n => `${n} Nits`)}, Mittelgrau 44, Kontrast +25, Sättigung −25`,
+      'Bildrate im Treiber begrenzen: 116 fps bei 120 Hz, 138 bei 144 Hz, 157 bei 165 Hz. VSync im Treiber an, im Spiel aus'],
     video: () => ['Gib diesem Eingang nicht das Symbol „PC“, das schaltet die Filmverarbeitung ab'],
-    game: 'TV-Menü für diesen Eingang: HDMI Deep Color 4K, VRR ein, ALLM ein',
+    game: 'TV-Menü für diesen Eingang, soweit dein Modell es hat: HDMI Deep Color 4K, VRR, ALLM und Quick Frame Transport ein, Quick Media Switching aus, Eingabeverzögerung verhindern: Boost',
+    pass444: kind => '4:4:4-Durchleitung: ein' + (kind === 'pc' ? '' : '. Lass sie aus, wenn du an der Konsole auch Filme schaust'),
+    inGame: () => `Im Spiel, falls es danach fragt: höchste Helligkeit ${forPeak(n => `${n} Nits`, 'wie am Gerät kalibriert')}, Paper White 203 Nits`,
     hgig: 'Die Zahlen gelten mit HGiG, das diese Seite bei HDR setzt. Lehnt der TV es ab, stell stattdessen % ein.',
+    bright: 'HDR-Spiele im hellen Raum zu dunkel? Stell Dynamic Tone Mapping auf Ein, das ist weniger genau, und am Gerät % ein.',
+    once: 'Einmal im TV-Menü ausschalten: Logo-Helligkeit anpassen, KI-Bild, KI-Genreauswahl und KI-Helligkeit. Ohne die Logo-Abdunklung können Standbilder eher einbrennen.',
   },
 };
 
@@ -132,9 +142,9 @@ function deviceRow(d) {
     const steps = STEPS[lang][d.kind]?.() || [], gaming = !!d.style, own = el('div', { className:'info-text' });
     const todo = el('ol');
     todo.style.cssText = 'margin:4px 0;padding-left:20px';
-    for (const s of [...steps, ...(gaming ? [STEPS[lang].game] : [])]) todo.append(el('li', { textContent: s }));
+    for (const s of [...steps, ...(gaming ? [STEPS[lang].inGame(), STEPS[lang].game, STEPS[lang].pass444(d.kind)] : [])]) todo.append(el('li', { textContent: s }));
     own.append(el('b', { textContent: T.ui.deviceSteps }), todo);
-    if (gaming && d.kind !== 'console') own.append(el('div', { textContent: STEPS[lang].hgig.replace('%', withoutHgig(d.kind)) }));
+    if (gaming && d.kind !== 'console') own.append(...['hgig', 'bright'].map(t => el('div', { textContent: STEPS[lang][t].replace('%', withoutHgig(d.kind)) })));
     own.style.marginTop = '8px';
     row.append(own);
   }
@@ -146,6 +156,9 @@ function renderDevices() {
   if ($('#devicesBox').hidden || $('#devices').contains(document.activeElement) && document.activeElement.tagName === 'SELECT' && !changes) return;
   $('#devices').replaceChildren(...devices.map(deviceRow));
   $('#devices').firstChild.style.borderTop = '0';
+  const once = el('div', { className:'info-text', textContent: STEPS[lang].once });
+  once.style.cssText = 'border-top:1px solid var(--line);padding:10px 0';
+  $('#devices').append(once);
 }
 
 /** The picture mode the guide prefers for this device, then all its values. */

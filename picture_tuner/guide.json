@@ -31,6 +31,7 @@
     "dolbyHdrCinema, dolbyHdrCinemaBright": { "use": ["sheet all", "sheet dolby"] },
     "dolbyHdrGame": { "use": ["sheet all", "sheet dolby", "sheet game"] }
   },
+  "models": { "C6H": { "year": 2026 } },
   "warm": { "from": 2025, "colorTemperature": -40 },
   "room": {
     "about": [
@@ -44,6 +45,7 @@
     "C4": { "film": [27, 63], "game": [42, 100] },
     "C5": { "film": [27, 63], "game": [42, 100] },
     "C6": { "film": [27, 63], "game": [42, 100] },
+    "C6H": { "film": [16, 37], "game": [16, 37] },
     "G2": { "film": [27, 63], "game": [42, 100] },
     "G3": { "film": [20, 47], "game": [27, 63] },
     "G4": { "film": [20, 47], "game": [27, 63] },

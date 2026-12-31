@@ -11,6 +11,7 @@ ROOM = (HERE / "room.js").read_text(encoding="utf-8")
 CHANGES = (HERE / "changes.js").read_text(encoding="utf-8")
 LIVE = (HERE / "live.js").read_text(encoding="utf-8")
 GROUPS = (HERE / "groups.js").read_text(encoding="utf-8")
+PRESETS = (HERE / "presets.js").read_text(encoding="utf-8")
 DEVICES = (HERE / "devices.js").read_text(encoding="utf-8")
 PATCHES = {
     "server.py": [
@@ -23,6 +24,8 @@ PATCHES = {
          '                "/api/room": lambda: home.app(tv).set_room(body.get("room")),\n'
          '                "/api/device": lambda: home.app(tv).set_device(body.get("id"), body.get("kind"), body.get("style")),\n'
          '                "/api/lock": lambda: home.app(tv).set_lock(body.get("key"), body.get("locked")),\n'
+         '                "/api/preset": lambda: home.app(tv).preset(body.get("do"), body.get("name"), body.get("replace")),\n'
+         '                "/api/remove": lambda: home.remove(tv),\n'
          '                "/api/perfect": lambda: home.app(tv).perfect(),\n'
          '                "/api/input": lambda: home.app(tv).set_input(body.get("id"), body.get("icon"), body.get("label")),\n'
          '                "/api/action":'),
@@ -75,6 +78,7 @@ PATCHES = {
     ],
     # Brightness and gamma follow the room, and values the guide also allows count as right.
     "recommend.py": [
+        ('r"OLED\\d\\d(LX|', 'r"OLED\\d\\d(LX|C6H|'),
         ("def advice(profile, picture):\n",
          'ROOM_GAMMA = {"dark": "high2", "bright": "medium"}  # BT.1886 and 2.2\n\n\n'
          "def room_values(profile, mode):\n"
@@ -112,6 +116,7 @@ PATCHES = {
          '            if picture.get("pictureMode"):\n'
          '                self.seen.note(s["now"]["key"], picture)\n'
          '            s["locked"] = self.locked\n'
+         '            s["presets"] = self.presets.overview(picture, self.locked)\n'
          '            s["devices"], s["size"] = self._overview(inputs, s["now"]["key"]), self._screen_size()\n'),
         ("    def apply_advice(self):\n"
          "        self._identify()  # the page may be older than this server's start\n"
@@ -133,16 +138,17 @@ PATCHES = {
          '            return self._apply(self._slot(picture), picture, diff) if diff else {"applied": 0, "refused": []}\n\n'
          "    def perfect(self):\n"
          "        return self.apply_advice(switch=True)\n"),
-        ("from . import recommend, schema\n", "from . import devices, recommend, schema\n"),
+        ("from . import recommend, schema\n", "from . import devices, presets, recommend, schema\n"),
         ("model=None, save_model=lambda model: None, settle=SETTLE_SECONDS):\n",
          "model=None, save_model=lambda model: None, settle=SETTLE_SECONDS,\n"
          "                 room=None, save_room=lambda room: None, saved_devices=None, save_devices=lambda saved: None, seen=None,\n"
-         "                 locked=None, save_locked=lambda locked: None):\n"),
+         "                 locked=None, save_locked=lambda locked: None, own=None):\n"),
         ("        self._changing = threading.Lock()",
          '        self.room, self._save_room = room if room in ROOMS else ROOMS[0], save_room\n'
          "        self.devices, self._save_devices = dict(saved_devices or {}), save_devices\n"
          "        self.locked, self._save_locked = [k for k in locked or [] if k in schema.PICTURE], save_locked\n"
          "        self.seen, self._size = seen or devices.Seen(), None\n"
+         "        self.presets = own or presets.Presets()\n"
          "        self._changing = threading.Lock()"),
         ("    def _slot(self, picture):\n",
          "    def _guide(self, picture, dev):\n"
@@ -163,6 +169,24 @@ PATCHES = {
          "            self._save_locked(now or None)\n"
          "            self.locked = now\n"
          "        return {}\n\n"
+         "    def preset(self, do, name, replace=False):\n"
+         '        """Saves, loads or deletes one of the person\'s own profiles. A locked setting is left alone when loading."""\n'
+         "        with self._changing:\n"
+         '            if do == "delete":\n'
+         "                self.presets.delete(name)\n"
+         "                return {}\n"
+         "            picture = self.tv.picture()\n"
+         '            if do == "save":\n'
+         "                return self.presets.keep(name, picture, replace)\n"
+         '            if do != "load":\n'
+         '                raise ValueError("unknown action")\n'
+         "            want = self.presets.values(name, picture)\n"
+         '            mode = want.pop("pictureMode")\n'
+         '            if mode != picture["pictureMode"]:\n'
+         "                self._switch_mode(mode)\n"
+         "                picture = self.tv.picture()\n"
+         "            want = {k: v for k, v in want.items() if k in picture and k not in self.locked and str(picture[k]) != str(v)}\n"
+         '            return self._apply(self._slot(picture), picture, want) if want else {"applied": 0, "refused": []}\n\n'
          "    def _device(self, key, inputs):\n"
          "        found = next((i for i in inputs if devices.input_id(i) == key), None)\n"
          '        return devices.device(found, self.devices, self.model) if found else {"kind": "", "style": None}\n\n'
@@ -243,6 +267,19 @@ PATCHES = {
          "    def _slot(self, picture):\n"),
         ('"sources": p["sources"]} for k, p in', '"sources": p["sources"], "peak": p.get("peak", [])} for k, p in'),
         ('"screen_on": lambda', '"frame_info": self.tv.frame_info, "frame_info_off": self.tv.frame_info_off,\n                   "screen_on": lambda'),
+        # Taking a TV off the list. The last one stays: without any there is no page.
+        ("save_name=lambda tv, name: None):\n        self.apps,", "save_name=lambda tv, name: None, forget=lambda tv, ip: None):\n        self._forget, self._removing = forget, threading.Lock()\n        self.apps,"),
+        ("    def set_name(self, tv, name):\n",
+         "    def remove(self, tv):\n"
+         "        with self._removing:\n"
+         "            if not tv or tv not in self.apps:\n"
+         '                raise ValueError("this TV is not in the list any more; reload the page")\n'
+         "            if len(self.apps) < 2:\n"
+         '                raise ValueError("the only TV cannot be removed")\n'
+         "            self._forget(tv, self.apps[tv].tv.ip)\n"
+         "            self.apps = {k: app for k, app in self.apps.items() if k != tv}  # others may be reading the old one\n"
+         "        return {}\n\n"
+         "    def set_name(self, tv, name):\n"),
         ("MAX_NAME = 40\n",
          'MAX_NAME = 40\nROOMS = ("dark", "bright")\nINPUT_ICONS = ("", "pc", "gameconsole", "streamingbox", "settopbox", "satellite", "bluray", "dvd", "hometheater",\n'
          '               "camera", "mobile")\n'),
@@ -257,9 +294,9 @@ PATCHES = {
          "            return [[k, v, wrote[k]] for k, v in before.items() if k in wrote and str(v) != str(wrote[k])]\n\n"
          "    def changed_by_hand("),
     ],
-    # The room, the devices and the locked settings are kept per TV, next to its model.
+    # The room, the devices, the locked settings and the person's own profiles are kept per TV, next to its model.
     "config.py": [
-        ('"model": tv.get("model")}\n', '"model": tv.get("model"),\n            **{k: tv[k] for k in ("room", "devices", "locked") if tv.get(k)}}\n'),
+        ('"model": tv.get("model")}\n', '"model": tv.get("model"),\n            **{k: tv[k] for k in ("room", "devices", "locked", "presets") if tv.get(k)}}\n'),
     ],
     "__main__.py": [
         ("config.update_tv(tv_id, model=model))\n",
@@ -270,8 +307,18 @@ PATCHES = {
          '                             save_devices=lambda saved, tv_id=tv["id"]: config.update_tv(tv_id, devices=saved),\n'
          '                             locked=tv.get("locked"),\n'
          '                             save_locked=lambda locked, tv_id=tv["id"]: config.update_tv(tv_id, locked=locked),\n'
+         '                             own=Presets(tv.get("presets"), lambda saved, tv_id=tv["id"]: config.update_tv(tv_id, presets=saved)),\n'
          '                             seen=Seen(data / f"seen-{tv[\'id\']}.json"))\n'),
-        ("from .app import App, Home\n", "from .app import App, Home\nfrom .devices import Seen\n"),
+        ("from .app import App, Home\n", "from .app import App, Home\nfrom .devices import Seen\nfrom .presets import Presets\nfrom .supervisor import forget_address\n"),
+        ("def home_of(tvs):\n",
+         "def forget(tv_id, ip):\n"
+         '    """Its files go too: the next TV that is added may get the same id."""\n'
+         "    forget_address(ip)\n"
+         "    config.remove_tv(ip)\n"
+         '    for name in ("undo.json" if tv_id == "tv1" else f"undo-{tv_id}.json", f"seen-{tv_id}.json"):\n'
+         "        (config.data_dir() / name).unlink(missing_ok=True)\n\n\n"
+         "def home_of(tvs):\n"),
+        ("config.update_tv(tv_id, name=name))\n", "config.update_tv(tv_id, name=name), forget)\n"),
     ],
     # The pretend TV of --demo can do it too.
     "fake_tv.py": [
@@ -315,7 +362,7 @@ PATCHES = {
         ('  <div id="aboutBox" hidden>',
          '  <div id="inputsBox" hidden><h2 data-i18n="inputs"></h2><div class="card" id="inputs"></div></div>\n'
          '  <div id="aboutBox" hidden>'),
-        ("const LANG_KEY = 'tv-lang';\n", INPUTS + ROOM + CHANGES + DEVICES + LIVE + GROUPS + "const LANG_KEY = 'tv-lang';\n"),
+        ("const LANG_KEY = 'tv-lang';\n", INPUTS + ROOM + CHANGES + PRESETS + DEVICES + LIVE + GROUPS + "const LANG_KEY = 'tv-lang';\n"),
         # The page follows the TV: a quiet reading draws only what is new, and not under the person's fingers.
         ("async function show() {\n", "async function show(quiet) {\n"),
         ("  if (started !== epoch) return;\n  lastLoad",
@@ -330,8 +377,10 @@ PATCHES = {
         ("  $('#nowBox').hidden = false;\n", "  if (now.input) $('#now').append(frameRow());\n  $('#nowBox').hidden = false;\n"),
         ("  tvs = s.tvs; tv = s.tv;\n", "  tvs = s.tvs; tv = s.tv; inputs = s.inputs;\n"),
         ("  $('#aboutBox').hidden = true;\n", "  $('#aboutBox').hidden = $('#inputsBox').hidden = true;\n"),
-        ("$('#nowBox').hidden = true; }\n", "$('#nowBox').hidden = $('#devicesBox').hidden = true; }\n"),
+        ("$('#nowBox').hidden = true; }\n", "$('#nowBox').hidden = $('#devicesBox').hidden = $('#presetsBox').hidden = true; }\n"),
+        ("...(model ? [modelRow()] : []));\n", "...(model ? [modelRow()] : []), ...(tvs.length > 1 ? [removeRow()] : []));\n"),
         ('  <div id="pinnedBox" hidden>',
+         '  <div id="presetsBox" hidden><h2 data-i18n="presets"></h2><div class="card" id="presets"></div></div>\n\n'
          '  <div id="devicesBox" hidden><h2 data-i18n="devices"></h2><div class="card" id="devices"></div></div>\n\n'
          '  <div id="pinnedBox" hidden>'),
         ("  if (!model?.key) $('#advice span').textContent = T.ui.modelNeeded;\n",
@@ -353,10 +402,10 @@ PATCHES = {
         ("  const pinned = pins.filter", "  for (const [k, r] of rows) if (k in options) addLock(r, k);\n  const pinned = pins.filter"),
         ('<button type="button" id="apply"></button>',
          '<button type="button" id="bestMode" style="text-align:left" hidden></button><button type="button" id="apply"></button>'),
-        ("  advice = s.advice;\n", "  advice = s.advice; room = s.room; devices = s.devices; size = s.size; frameInfo = s.frameInfo; locked = s.locked || [];\n"),
+        ("  advice = s.advice;\n", "  advice = s.advice; room = s.room; devices = s.devices; size = s.size; frameInfo = s.frameInfo; locked = s.locked || []; presets = s.presets || [];\n"),
         ("  $('#picture').replaceChildren(...rest(k => !isMode(k)));\n",
          "  $('#picture').replaceChildren(...groupCards([...rows].filter(([k]) => !pins.includes(k) && !isMode(k))));\n"),
-        ("function renderAbout() {\n", "function renderAbout() {\n  renderInputs(); renderDevices();\n"),
+        ("function renderAbout() {\n", "function renderAbout() {\n  renderInputs(); renderPresets(); renderDevices();\n"),
     ],
 }
 for name, changes in PATCHES.items():
@@ -387,6 +436,7 @@ for year, spec in raw["years"].items():
         spec.update(sources=["sheet"], modes=guide["modes"])
         if int(year) >= guide["warm"]["from"]:
             spec["change"] = {", ".join(guide["modes"]): {"colorTemperature": guide["warm"]["colorTemperature"]}}
+raw["models"].update(guide["models"])
 for name, model in raw["models"].items():
     model["peak"] = guide["peak"].get(name, [])
     if model["year"] >= 2022:
@@ -394,5 +444,6 @@ for name, model in raw["models"].items():
             model.pop(key, None)
         model["room"] = guide["room"].get(name, {})
 path.write_text(json.dumps(raw, ensure_ascii=False, indent=2), encoding="utf-8")
-(ROOT / "devices.py").write_text((HERE / "devices.py").read_text(encoding="utf-8"), encoding="utf-8")
+for name in ("devices.py", "presets.py", "supervisor.py"):
+    (ROOT / name).write_text((HERE / name).read_text(encoding="utf-8"), encoding="utf-8")
 print("patched")
