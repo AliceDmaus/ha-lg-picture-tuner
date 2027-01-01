@@ -124,6 +124,9 @@ function deviceRow(d) {
   row.append(choice(T.ui.device, d.guessed ? T.ui.guessedDevice : '', DEVICE_NAMES[lang], d.kind, kind => save({ kind, style: null })));
   if (d.style) row.append(choice(T.ui.style, T.ui.styleHint, { film: T.ui.film, game: T.ui.game }, d.style, style => save({ style })));
 
+  const pass = d.style && pass444Row(d);
+  if (pass) row.append(pass);
+
   if (d.kind) {
     const info = el('div', { className:'info-text' }), list = el('ul');
     list.style.cssText = 'margin:4px 0 0;padding-left:18px';
@@ -142,7 +145,7 @@ function deviceRow(d) {
     const steps = STEPS[lang][d.kind]?.() || [], gaming = !!d.style, own = el('div', { className:'info-text' });
     const todo = el('ol');
     todo.style.cssText = 'margin:4px 0;padding-left:20px';
-    for (const s of [...steps, ...(gaming ? [STEPS[lang].inGame(), STEPS[lang].game, STEPS[lang].pass444(d.kind)] : [])]) todo.append(el('li', { textContent: s }));
+    for (const s of [...steps, ...(gaming ? [STEPS[lang].inGame(), STEPS[lang].game, ...(pass444?.[d.id] === undefined ? [STEPS[lang].pass444(d.kind)] : [])] : [])]) todo.append(el('li', { textContent: s }));
     own.append(el('b', { textContent: T.ui.deviceSteps }), todo);
     if (gaming && d.kind !== 'console') own.append(...['hgig', 'bright'].map(t => el('div', { textContent: STEPS[lang][t].replace('%', withoutHgig(d.kind)) })));
     own.style.marginTop = '8px';
@@ -156,6 +159,7 @@ function renderDevices() {
   if ($('#devicesBox').hidden || $('#devices').contains(document.activeElement) && document.activeElement.tagName === 'SELECT' && !changes) return;
   $('#devices').replaceChildren(...devices.map(deviceRow));
   $('#devices').firstChild.style.borderTop = '0';
+  if (extras) return;  // then there are buttons for these
   const once = el('div', { className:'info-text', textContent: STEPS[lang].once });
   once.style.cssText = 'border-top:1px solid var(--line);padding:10px 0';
   $('#devices').append(once);

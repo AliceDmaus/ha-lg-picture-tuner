@@ -19,6 +19,9 @@ This repository only packages it. All the real work is in the original project, 
 - **Never adjust:** the lock next to a setting keeps the advice and the room button away from it.
 - **Follows the TV live** while the page is open: input, signal and values changed with the remote show up within seconds.
 - **Frame rate, VRR and resolution:** the TV does not tell them to other programs. A button opens LG's own display on the TV instead, by pressing the green button several times, and closes it again. Tried on a G3.
+- **Game menu:** LG's own game settings (genre, black and white stabilizer, game contrast and black level, dark areas, Prevent Input Delay) from the page, with the guide's values one tap away. The TV does not tell what they are set to, so the page shows what it sent last; changes with the remote do not show up. What appears depends on the model's year: everything from 2022 on, most of it in 2021, only the dark areas in 2019 and 2020.
+- **AI and logo:** turn LG's AI picture functions off with one tap, and choose how much the TV dims still logos. Also shown as sent last.
+- **4:4:4 Pass Through** per input as a switch, on TVs that tell it (seen on a G3).
 - **What to set on the device:** the guide's steps for the console or PC, with the HDR numbers for your model and screen size.
 - **Filmmaker or Game Optimizer** for games, per device. On the G3 and G4 Filmmaker is the default because it is brighter; elsewhere it is Game Optimizer, which the guide generally prefers. The TV's own menu offers HGIG only in Game Optimizer, but a G3 accepts it in Filmmaker too when it is set from here, and then shows it in its menu.
 - **Dark or bright room:** one tap sets the OLED brightness (about 100 or 200 nits) and gamma (BT.1886 or 2.2) of the current SDR mode to the guide's values, and the advice follows. HDR always stays at full brightness. Shown for the models whose brightness the guide names.
@@ -45,7 +48,7 @@ If you missed the request, restart the app. The log says what happened.
 
 ## Tested with
 
-LG G3 (OLED65G39LA) on Home Assistant OS, amd64: pairing, reading and changing picture settings. The very first pairing was started from the command line; the address field was tested afterwards with a TV that had already accepted. aarch64 (Raspberry Pi) and other TVs are untested. The original lists advice for LG OLEDs from 2019 to 2026.
+LG G3 (OLED65G39LA) on Home Assistant OS, amd64: pairing, reading and changing picture settings. The very first pairing was started from the command line; the address field was tested afterwards with a TV that had already accepted. aarch64 (Raspberry Pi) and other TVs are untested. The original lists advice for LG OLEDs from 2019 to 2026. The game menu, AI and logo settings were compared with the menu of the G3 only, except AI Picture Pro; for other years they follow [bscpylgtv's lists](https://github.com/chros73/bscpylgtv/tree/master/docs) and are untested.
 
 ## Limits
 

@@ -11,6 +11,7 @@ ROOM = (HERE / "room.js").read_text(encoding="utf-8")
 CHANGES = (HERE / "changes.js").read_text(encoding="utf-8")
 LIVE = (HERE / "live.js").read_text(encoding="utf-8")
 GROUPS = (HERE / "groups.js").read_text(encoding="utf-8")
+EXTRAS = (HERE / "extras.js").read_text(encoding="utf-8")
 PRESETS = (HERE / "presets.js").read_text(encoding="utf-8")
 DEVICES = (HERE / "devices.js").read_text(encoding="utf-8")
 PATCHES = {
@@ -26,6 +27,8 @@ PATCHES = {
          '                "/api/lock": lambda: home.app(tv).set_lock(body.get("key"), body.get("locked")),\n'
          '                "/api/preset": lambda: home.app(tv).preset(body.get("do"), body.get("name"), body.get("replace")),\n'
          '                "/api/remove": lambda: home.remove(tv),\n'
+         '                "/api/extra": lambda: home.app(tv).set_extras(body.get("values")),\n'
+         '                "/api/pass444": lambda: home.app(tv).set_pass444(body.get("id"), body.get("on")),\n'
          '                "/api/perfect": lambda: home.app(tv).perfect(),\n'
          '                "/api/input": lambda: home.app(tv).set_input(body.get("id"), body.get("icon"), body.get("label")),\n'
          '                "/api/action":'),
@@ -35,6 +38,7 @@ PATCHES = {
         ('        if not isinstance(app, Exception):\n            s["now"]',
          '        if isinstance(inputs, list):\n'
          '            s["inputs"] = [input_row(i) for i in inputs if str(i.get("id")).startswith("HDMI_")]\n'
+         '        s["pass444"] = await self._pass444(client)\n'
          '        s["frameInfo"] = await self._frame_info(client)\n'
          '        if not isinstance(app, Exception):\n            s["now"]'),
         ("    def screen(self, on):\n",
@@ -58,11 +62,31 @@ PATCHES = {
          "            return False  # a model that does not tell\n"
          '        return any(a.get("appId") == FRAME_INFO_APP for a in apps)\n\n'
          "    def screen(self, on):\n"),
-        ("IDLE_SECONDS = 60\n", "IDLE_SECONDS = 60\nFRAME_INFO_PRESSES = 7\n"
+        ("        self._keys = None  #", "        self._no_444 = False\n        self._keys = None  #"),
+        ("IDLE_SECONDS = 60\n", "IDLE_SECONDS = 60\nPASS_444 = \"444BypassHDMI\"\nFRAME_INFO_PRESSES = 7\n"
          'FRAME_INFO_APP = "com.webos.app.tvhotkey"\n'
          'FOREGROUND = "com.webos.applicationManager/getForegroundAppInfo"\n'
          'CLOSE_APP = "com.webos.applicationManager/closeByAppId"\n'),
         ("    def set_sound_mode(self, mode):\n",
+         "    async def _pass444(self, client):\n"
+         '        """{"HDMI_1": True, ...}: 4:4:4 Pass Through of each input; {} on a model that does not tell."""\n'
+         "        if self._no_444:\n"
+         "            return {}\n"
+         "        try:\n"
+         '            res = await client.request(GET_SETTINGS, {"category": "other", "keys": [PASS_444 + n for n in "1234"]})\n'
+         "        except Exception as e:\n"
+         '            if type(e).__name__ != "PyLGTVCmdError":\n'
+         "                raise\n"
+         "            self._no_444 = True\n"
+         "            return {}\n"
+         '        return {"HDMI_" + k[-1]: v == "on" for k, v in res["settings"].items()}\n\n'
+         "    def pass444(self):\n"
+         "        return self.run(self._ask(self._pass444))\n\n"
+         "    def set_pass444(self, id, on):\n"
+         '        self.set_extra("other", PASS_444 + id[-1], "on" if on else "off")\n\n'
+         "    def set_extra(self, category, key, value):\n"
+         '        """A setting outside the picture modes. The TV reports no error when it ignores one."""\n'
+         "        self.run(self._ask(lambda c: c.set_settings(category, {key: value})))\n\n"
          "    def inputs(self):\n"
          "        rows = self.run(self._ask(lambda c: c.get_inputs()))\n"
          '        return [input_row(i) for i in rows if str(i.get("id")).startswith("HDMI_")]\n\n'
@@ -117,6 +141,8 @@ PATCHES = {
          '                self.seen.note(s["now"]["key"], picture)\n'
          '            s["locked"] = self.locked\n'
          '            s["presets"] = self.presets.overview(picture, self.locked)\n'
+         '            if picture.get("pictureMode"):\n'
+         '                s["extras"] = extras.overview(self.sent, schema.signal(picture["pictureMode"]), self._year())\n'
          '            s["devices"], s["size"] = self._overview(inputs, s["now"]["key"]), self._screen_size()\n'),
         ("    def apply_advice(self):\n"
          "        self._identify()  # the page may be older than this server's start\n"
@@ -138,17 +164,19 @@ PATCHES = {
          '            return self._apply(self._slot(picture), picture, diff) if diff else {"applied": 0, "refused": []}\n\n'
          "    def perfect(self):\n"
          "        return self.apply_advice(switch=True)\n"),
-        ("from . import recommend, schema\n", "from . import devices, presets, recommend, schema\n"),
+        ("from . import recommend, schema\n", "from . import devices, extras, presets, recommend, schema\n"),
         ("model=None, save_model=lambda model: None, settle=SETTLE_SECONDS):\n",
          "model=None, save_model=lambda model: None, settle=SETTLE_SECONDS,\n"
          "                 room=None, save_room=lambda room: None, saved_devices=None, save_devices=lambda saved: None, seen=None,\n"
-         "                 locked=None, save_locked=lambda locked: None, own=None):\n"),
+         "                 locked=None, save_locked=lambda locked: None, own=None,\n"
+         "                 sent=None, save_sent=lambda sent: None):\n"),
         ("        self._changing = threading.Lock()",
          '        self.room, self._save_room = room if room in ROOMS else ROOMS[0], save_room\n'
          "        self.devices, self._save_devices = dict(saved_devices or {}), save_devices\n"
          "        self.locked, self._save_locked = [k for k in locked or [] if k in schema.PICTURE], save_locked\n"
          "        self.seen, self._size = seen or devices.Seen(), None\n"
          "        self.presets = own or presets.Presets()\n"
+         "        self.sent, self._save_sent = {k: v for k, v in (sent or {}).items() if k in extras.ALL}, save_sent\n"
          "        self._changing = threading.Lock()"),
         ("    def _slot(self, picture):\n",
          "    def _guide(self, picture, dev):\n"
@@ -251,6 +279,29 @@ PATCHES = {
          "            self._save_room(room)\n"
          "            self.room = room\n"
          '        return {"refused": refused}\n\n'
+         "    def _year(self):\n"
+         '        return self.profile["year"] if self.profile else None\n\n'
+         "    def set_extras(self, values):\n"
+         '        """Sends settings the TV does not tell, and remembers each one that went out."""\n'
+         "        self._identify()\n"
+         "        values = extras.checked(values, self._year())\n"
+         "        with self._changing:\n"
+         "            for n, (key, value) in enumerate(values.items()):\n"
+         "                if n:\n"
+         "                    time.sleep(EXTRA_PAUSE)\n"
+         "                self.tv.set_extra(extras.ALL[key][0], key, value)\n"
+         "                self.sent = extras.after(self.sent, key, value)\n"
+         "                self._save_sent(self.sent)\n"
+         "        return {}\n\n"
+         "    def set_pass444(self, id, on):\n"
+         "        if not isinstance(on, bool):\n"
+         '            raise ValueError("on is true or false")\n'
+         "        with self._changing:\n"
+         "            if id not in self.tv.pass444():\n"
+         '                raise ValueError("unknown input")\n'
+         "            self.tv.set_pass444(id, on)\n"
+         "            now = self._wait(lambda all: all.get(id) == on, self.tv.pass444)\n"
+         '        return {"refused": [] if now.get(id) == on else [id]}\n\n'
          "    def set_input(self, id, icon, label):\n"
          '        """Changes the icon and name of an HDMI input. The icon \\"pc\\" is the TV\'s PC mode."""\n'
          "        if icon not in INPUT_ICONS:\n"
@@ -281,7 +332,7 @@ PATCHES = {
          "        return {}\n\n"
          "    def set_name(self, tv, name):\n"),
         ("MAX_NAME = 40\n",
-         'MAX_NAME = 40\nROOMS = ("dark", "bright")\nINPUT_ICONS = ("", "pc", "gameconsole", "streamingbox", "settopbox", "satellite", "bluray", "dvd", "hometheater",\n'
+         'MAX_NAME = 40\nEXTRA_PAUSE = 0.7  # seconds between two, as it was tried on a G3\nROOMS = ("dark", "bright")\nINPUT_ICONS = ("", "pc", "gameconsole", "streamingbox", "settopbox", "satellite", "bluray", "dvd", "hometheater",\n'
          '               "camera", "mobile")\n'),
     ],
     "undo.py": [
@@ -296,7 +347,7 @@ PATCHES = {
     ],
     # The room, the devices, the locked settings and the person's own profiles are kept per TV, next to its model.
     "config.py": [
-        ('"model": tv.get("model")}\n', '"model": tv.get("model"),\n            **{k: tv[k] for k in ("room", "devices", "locked", "presets") if tv.get(k)}}\n'),
+        ('"model": tv.get("model")}\n', '"model": tv.get("model"),\n            **{k: tv[k] for k in ("room", "devices", "locked", "presets", "sent") if tv.get(k)}}\n'),
     ],
     "__main__.py": [
         ("config.update_tv(tv_id, model=model))\n",
@@ -308,6 +359,8 @@ PATCHES = {
          '                             locked=tv.get("locked"),\n'
          '                             save_locked=lambda locked, tv_id=tv["id"]: config.update_tv(tv_id, locked=locked),\n'
          '                             own=Presets(tv.get("presets"), lambda saved, tv_id=tv["id"]: config.update_tv(tv_id, presets=saved)),\n'
+         '                             sent=tv.get("sent"),\n'
+         '                             save_sent=lambda sent, tv_id=tv["id"]: config.update_tv(tv_id, sent=sent),\n'
          '                             seen=Seen(data / f"seen-{tv[\'id\']}.json"))\n'),
         ("from .app import App, Home\n", "from .app import App, Home\nfrom .devices import Seen\nfrom .presets import Presets\nfrom .supervisor import forget_address\n"),
         ("def home_of(tvs):\n",
@@ -325,7 +378,17 @@ PATCHES = {
         ("    async def request(self, uri, payload):\n        await self._step()\n",
          "    async def request(self, uri, payload):\n        await self._step()\n"
          '        if uri.startswith("com.webos.applicationManager/"):\n'
-         "            return await self.foreground(uri, payload)\n"),
+         "            return await self.foreground(uri, payload)\n"
+         '        if payload.get("category") == "other":\n'
+         "            if self.refused & set(payload['keys']):\n"
+         '                raise PyLGTVCmdError("500 Application error")\n'
+         '            return {"settings": {k: self.other.get(k, "off") for k in payload["keys"]}}\n'),
+        ('        if category == "sound":\n            if "soundMode" not in',
+         '        if category in ("other", "aiPicture") or {"logoLuminanceAdjust", "aiPicture", "ambientLightCompensation"} & set(settings):\n'
+         "            self.other.update({k: v for k, v in settings.items() if k not in self.ignored})\n"
+         "            return\n"
+         '        if category == "sound":\n            if "soundMode" not in'),
+        ("        self.values = {}\n", "        self.values, self.other = {}, {}\n"),
         ("    async def get_inputs(self): return INPUTS\n",
          "    async def get_inputs(self): return INPUTS\n"
          "    async def button(self, name): self.pressed = getattr(self, 'pressed', []) + [name]\n"
@@ -360,9 +423,10 @@ PATCHES = {
         ('  select { font:inherit; padding:6px 8px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--fg); max-width:55%; }\n', '  select { font:inherit; padding:6px 8px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--fg); max-width:62%; }\n'),
         # The card with the HDMI inputs, from inputs.js.
         ('  <div id="aboutBox" hidden>',
+         '  <div id="careBox" hidden><h2 data-i18n="screenCare"></h2><div class="card" id="care"></div></div>\n'
          '  <div id="inputsBox" hidden><h2 data-i18n="inputs"></h2><div class="card" id="inputs"></div></div>\n'
          '  <div id="aboutBox" hidden>'),
-        ("const LANG_KEY = 'tv-lang';\n", INPUTS + ROOM + CHANGES + PRESETS + DEVICES + LIVE + GROUPS + "const LANG_KEY = 'tv-lang';\n"),
+        ("const LANG_KEY = 'tv-lang';\n", INPUTS + ROOM + CHANGES + PRESETS + EXTRAS + DEVICES + LIVE + GROUPS + "const LANG_KEY = 'tv-lang';\n"),
         # The page follows the TV: a quiet reading draws only what is new, and not under the person's fingers.
         ("async function show() {\n", "async function show(quiet) {\n"),
         ("  if (started !== epoch) return;\n  lastLoad",
@@ -375,13 +439,14 @@ PATCHES = {
          "applyLang();\nload().catch(e => status(T => T.ui.error + e.message, true)).finally(() => setTimeout(live, LIVE_SECONDS * 1000));\n"),
         ("    [T.ui.soundMode, values.soundMode &&", "    ...moreNow(),\n    [T.ui.soundMode, values.soundMode &&"),
         ("  $('#nowBox').hidden = false;\n", "  if (now.input) $('#now').append(frameRow());\n  $('#nowBox').hidden = false;\n"),
-        ("  tvs = s.tvs; tv = s.tv;\n", "  tvs = s.tvs; tv = s.tv; inputs = s.inputs;\n"),
+        ("  tvs = s.tvs; tv = s.tv;\n", "  tvs = s.tvs; tv = s.tv; inputs = s.inputs; pass444 = s.pass444;\n"),
         ("  $('#aboutBox').hidden = true;\n", "  $('#aboutBox').hidden = $('#inputsBox').hidden = true;\n"),
-        ("$('#nowBox').hidden = true; }\n", "$('#nowBox').hidden = $('#devicesBox').hidden = $('#presetsBox').hidden = true; }\n"),
+        ("$('#nowBox').hidden = true; }\n", "$('#nowBox').hidden = $('#devicesBox').hidden = $('#presetsBox').hidden = $('#gameBox').hidden = $('#careBox').hidden = true; }\n"),
         ("...(model ? [modelRow()] : []));\n", "...(model ? [modelRow()] : []), ...(tvs.length > 1 ? [removeRow()] : []));\n"),
         ('  <div id="pinnedBox" hidden>',
          '  <div id="presetsBox" hidden><h2 data-i18n="presets"></h2><div class="card" id="presets"></div></div>\n\n'
          '  <div id="devicesBox" hidden><h2 data-i18n="devices"></h2><div class="card" id="devices"></div></div>\n\n'
+         '  <div id="gameBox" hidden><h2 data-i18n="gameMenu"></h2><div class="card" id="game"></div></div>\n\n'
          '  <div id="pinnedBox" hidden>'),
         ("  if (!model?.key) $('#advice span').textContent = T.ui.modelNeeded;\n",
          "  if (advice?.kind) $('#advice span').textContent = deviceName(advice.kind) + ': ' + $('#advice span').textContent;\n"
@@ -402,10 +467,10 @@ PATCHES = {
         ("  const pinned = pins.filter", "  for (const [k, r] of rows) if (k in options) addLock(r, k);\n  const pinned = pins.filter"),
         ('<button type="button" id="apply"></button>',
          '<button type="button" id="bestMode" style="text-align:left" hidden></button><button type="button" id="apply"></button>'),
-        ("  advice = s.advice;\n", "  advice = s.advice; room = s.room; devices = s.devices; size = s.size; frameInfo = s.frameInfo; locked = s.locked || []; presets = s.presets || [];\n"),
+        ("  advice = s.advice;\n", "  advice = s.advice; room = s.room; devices = s.devices; size = s.size; frameInfo = s.frameInfo; locked = s.locked || []; presets = s.presets || []; extras = s.extras;\n"),
         ("  $('#picture').replaceChildren(...rest(k => !isMode(k)));\n",
          "  $('#picture').replaceChildren(...groupCards([...rows].filter(([k]) => !pins.includes(k) && !isMode(k))));\n"),
-        ("function renderAbout() {\n", "function renderAbout() {\n  renderInputs(); renderPresets(); renderDevices();\n"),
+        ("function renderAbout() {\n", "function renderAbout() {\n  renderInputs(); renderPresets(); renderDevices(); renderExtras();\n"),
     ],
 }
 for name, changes in PATCHES.items():
@@ -444,6 +509,6 @@ for name, model in raw["models"].items():
             model.pop(key, None)
         model["room"] = guide["room"].get(name, {})
 path.write_text(json.dumps(raw, ensure_ascii=False, indent=2), encoding="utf-8")
-for name in ("devices.py", "presets.py", "supervisor.py"):
+for name in ("devices.py", "extras.py", "presets.py", "supervisor.py"):
     (ROOT / name).write_text((HERE / name).read_text(encoding="utf-8"), encoding="utf-8")
 print("patched")

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2027.1.1.1
+
+- **New: LG's game menu.** Game genre, black and white stabilizer, game contrast, game black level, fine tuning of dark areas and Prevent Input Delay can be set from the page, one by one or all to the guide's values. Shown while a PC or console is on.
+- **New: AI picture functions off** with one tap, and a choice for the logo dimming.
+- **New: 4:4:4 Pass Through** as a switch for each game device, on TVs that tell its value.
+- Every model from 2019 on gets what its year has: the whole game menu from 2022, most of it in 2021, and for 2019 and 2020 the dark areas, AI functions and logo.
+- The TV does not tell the values of the game menu, the AI functions and the logo. The page shows what it sent last and says so.
+
 ## 2026.12.31.1
 
 - **New: your own profiles.** Save the current picture mode with all its values under a name and load it with one tap. A profile can hold one set each for SDR, HDR and Dolby Vision: save it again under the same name while the other signal is on. Locked settings are left alone, and what was changed can be undone. ([#1](https://github.com/AliceDmaus/ha-lg-picture-tuner/issues/1))
