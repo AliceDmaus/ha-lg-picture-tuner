@@ -1,5 +1,9 @@
 # Changelog
 
+## Next
+
+- The log no longer says that the TV's MAC address is missing when it is known.
+
 ## 2027.1.1.4
 
 - **New page with four tabs:** Now, Picture, Devices and TV, instead of one very long page. On a computer the tabs are at the side and the cards in two columns.

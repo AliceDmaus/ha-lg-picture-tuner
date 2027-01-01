@@ -164,6 +164,8 @@ class SetupTest(unittest.TestCase):
         code, text = self.go(mac=None)
         self.assertEqual(code, 0)
         self.assertIn("--mac", text)
+        self.go()
+        self.assertNotIn("--mac", self.go(mac=None)[1])  # known from before
 
     def test_mac_tables(self):
         linux = "192.0.2.70  0x1 0x2 aa:bb:cc:00:00:01 * eth0\n192.0.2.7  0x1 0x2 aa:bb:cc:00:00:02 * eth0"

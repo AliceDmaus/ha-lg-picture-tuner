@@ -190,7 +190,7 @@ def add(ip, mac, name, mac_of, make_client, answers):
     mac = mac or mac_of(ip)
     path, new = config.save_tv(ip, mac, name)
     print(f"Paired with {info['model']}. Saved to {path}.")
-    if not mac:
+    if not next(tv.get("mac") for tv in config.load()["tvs"] if tv["ip"] == ip):  # it may be known from before
         print("Its MAC address was not found, so the page cannot turn the TV on. To add it:\n"
               f"  {config.COMMAND} setup --ip {ip} --mac AA:BB:CC:DD:EE:FF")
     tvs = config.load()["tvs"]
