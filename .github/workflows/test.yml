@@ -1,0 +1,26 @@
+# The unit tests, and the page in a real browser with pretend TVs. No TV needed.
+name: Test
+
+on:
+  push:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: picture_tuner/app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt playwright
+      - run: python -m unittest
+      - run: playwright install --with-deps chromium-headless-shell
+      - run: python -m unittest tests.browser

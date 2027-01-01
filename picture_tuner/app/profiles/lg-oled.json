@@ -1,0 +1,860 @@
+{
+  "about": [
+    "Recommended picture settings for LG OLED TVs, 2019-2026. From 2022 on they come from the sheet named in \"sources\".",
+    "years: what the guides of that year agree on. A year may start from another one ('like') and change some values.",
+    "models: only what a model's own guide says differently. null removes a value.",
+    "Where a model's guide is silent, the value is the one from the C series of its year."
+  ],
+  "blocks": {
+    "older": {
+      "truMotionMode": "off",
+      "energySaving": "off",
+      "sharpness": 0,
+      "colorTemperature": -50
+    },
+    "older game": {
+      "truMotionMode": "off",
+      "energySaving": "off",
+      "superResolution": "off",
+      "colorTemperature": -50
+    },
+    "sheet all": {
+      "brightness": 50,
+      "color": 50,
+      "tint": 0,
+      "sharpness": 0,
+      "colorTemperature": -50,
+      "dynamicContrast": "off",
+      "dynamicColor": "off",
+      "energySaving": "off",
+      "motionEyeCare": "off",
+      "truMotionMode": "off",
+      "noiseReduction": "off",
+      "mpegNoiseReduction": "off",
+      "smoothGradation": "off",
+      "superResolution": "off"
+    },
+    "sheet sdr": {
+      "contrast": 85,
+      "peakBrightness": "off",
+      "colorGamut": "auto",
+      "gamma": "high2"
+    },
+    "sheet hdr": {
+      "backlight": 100,
+      "contrast": 100,
+      "peakBrightness": "high",
+      "colorGamut": "auto",
+      "hdrDynamicToneMapping": "off"
+    },
+    "sheet dolby": {
+      "backlight": 100,
+      "contrast": 100,
+      "peakBrightness": "high"
+    },
+    "sheet game": {
+      "color": 55,
+      "realCinema": "off"
+    }
+  },
+  "years": {
+    "2019": {
+      "like": "2020",
+      "sources": [
+        "cura"
+      ],
+      "without": [
+        "filmMaker",
+        "hdrFilmMaker"
+      ],
+      "options": {
+        "colorGamut": [
+          "auto",
+          "extended",
+          "srgb"
+        ],
+        "truMotionMode": [
+          "off",
+          "clear",
+          "smooth",
+          "user"
+        ]
+      }
+    },
+    "2020": {
+      "sources": [
+        "cura"
+      ],
+      "options": {
+        "colorGamut": [
+          "auto",
+          "extended",
+          "srgb"
+        ]
+      },
+      "modes": {
+        "filmMaker, expert1, expert2": {
+          "use": [
+            "older"
+          ]
+        },
+        "game": {
+          "use": [
+            "older game"
+          ]
+        },
+        "hdrFilmMaker, hdrCinema, dolbyHdrCinema, dolbyHdrCinemaBright": {
+          "use": [
+            "older"
+          ],
+          "set": {
+            "backlight": 100
+          }
+        },
+        "hdrGame": {
+          "use": [
+            "older game"
+          ],
+          "set": {
+            "backlight": 100,
+            "hdrDynamicToneMapping": "HGIG"
+          }
+        },
+        "normal, vivid, hdrStandard, hdrVivid, dolbyHdrStandard, dolbyHdrVivid": {
+          "set": {
+            "truMotionMode": "off"
+          }
+        }
+      }
+    },
+    "2021": {
+      "like": "2020",
+      "sources": [
+        "c1",
+        "cura"
+      ],
+      "options": {
+        "colorGamut": [
+          "auto",
+          "extended",
+          "wide",
+          "native"
+        ]
+      },
+      "change": {
+        "filmMaker, expert1, expert2": {
+          "contrast": 85,
+          "brightness": 50,
+          "gamma": "medium",
+          "colorGamut": "auto",
+          "dynamicContrast": "off"
+        }
+      }
+    },
+    "2022": {
+      "sources": [
+        "sheet"
+      ],
+      "modes": {
+        "filmMaker, expert2": {
+          "use": [
+            "sheet all",
+            "sheet sdr"
+          ]
+        },
+        "expert1": {
+          "use": [
+            "sheet all",
+            "sheet sdr"
+          ],
+          "set": {
+            "gamma": "medium"
+          }
+        },
+        "game": {
+          "use": [
+            "sheet all",
+            "sheet sdr",
+            "sheet game"
+          ]
+        },
+        "hdrFilmMaker, hdrCinema, hdrCinemaBright": {
+          "use": [
+            "sheet all",
+            "sheet hdr"
+          ]
+        },
+        "hdrGame": {
+          "use": [
+            "sheet all",
+            "sheet hdr",
+            "sheet game"
+          ],
+          "set": {
+            "hdrDynamicToneMapping": "HGIG"
+          }
+        },
+        "dolbyHdrCinema, dolbyHdrCinemaBright": {
+          "use": [
+            "sheet all",
+            "sheet dolby"
+          ]
+        },
+        "dolbyHdrGame": {
+          "use": [
+            "sheet all",
+            "sheet dolby",
+            "sheet game"
+          ]
+        }
+      }
+    },
+    "2023": {
+      "sources": [
+        "sheet"
+      ],
+      "modes": {
+        "filmMaker, expert2": {
+          "use": [
+            "sheet all",
+            "sheet sdr"
+          ]
+        },
+        "expert1": {
+          "use": [
+            "sheet all",
+            "sheet sdr"
+          ],
+          "set": {
+            "gamma": "medium"
+          }
+        },
+        "game": {
+          "use": [
+            "sheet all",
+            "sheet sdr",
+            "sheet game"
+          ]
+        },
+        "hdrFilmMaker, hdrCinema, hdrCinemaBright": {
+          "use": [
+            "sheet all",
+            "sheet hdr"
+          ]
+        },
+        "hdrGame": {
+          "use": [
+            "sheet all",
+            "sheet hdr",
+            "sheet game"
+          ],
+          "set": {
+            "hdrDynamicToneMapping": "HGIG"
+          }
+        },
+        "dolbyHdrCinema, dolbyHdrCinemaBright": {
+          "use": [
+            "sheet all",
+            "sheet dolby"
+          ]
+        },
+        "dolbyHdrGame": {
+          "use": [
+            "sheet all",
+            "sheet dolby",
+            "sheet game"
+          ]
+        }
+      }
+    },
+    "2024": {
+      "sources": [
+        "sheet"
+      ],
+      "modes": {
+        "filmMaker, expert2": {
+          "use": [
+            "sheet all",
+            "sheet sdr"
+          ]
+        },
+        "expert1": {
+          "use": [
+            "sheet all",
+            "sheet sdr"
+          ],
+          "set": {
+            "gamma": "medium"
+          }
+        },
+        "game": {
+          "use": [
+            "sheet all",
+            "sheet sdr",
+            "sheet game"
+          ]
+        },
+        "hdrFilmMaker, hdrCinema, hdrCinemaBright": {
+          "use": [
+            "sheet all",
+            "sheet hdr"
+          ]
+        },
+        "hdrGame": {
+          "use": [
+            "sheet all",
+            "sheet hdr",
+            "sheet game"
+          ],
+          "set": {
+            "hdrDynamicToneMapping": "HGIG"
+          }
+        },
+        "dolbyHdrCinema, dolbyHdrCinemaBright": {
+          "use": [
+            "sheet all",
+            "sheet dolby"
+          ]
+        },
+        "dolbyHdrGame": {
+          "use": [
+            "sheet all",
+            "sheet dolby",
+            "sheet game"
+          ]
+        }
+      }
+    },
+    "2025": {
+      "sources": [
+        "sheet"
+      ],
+      "modes": {
+        "filmMaker, expert2": {
+          "use": [
+            "sheet all",
+            "sheet sdr"
+          ]
+        },
+        "expert1": {
+          "use": [
+            "sheet all",
+            "sheet sdr"
+          ],
+          "set": {
+            "gamma": "medium"
+          }
+        },
+        "game": {
+          "use": [
+            "sheet all",
+            "sheet sdr",
+            "sheet game"
+          ]
+        },
+        "hdrFilmMaker, hdrCinema, hdrCinemaBright": {
+          "use": [
+            "sheet all",
+            "sheet hdr"
+          ]
+        },
+        "hdrGame": {
+          "use": [
+            "sheet all",
+            "sheet hdr",
+            "sheet game"
+          ],
+          "set": {
+            "hdrDynamicToneMapping": "HGIG"
+          }
+        },
+        "dolbyHdrCinema, dolbyHdrCinemaBright": {
+          "use": [
+            "sheet all",
+            "sheet dolby"
+          ]
+        },
+        "dolbyHdrGame": {
+          "use": [
+            "sheet all",
+            "sheet dolby",
+            "sheet game"
+          ]
+        }
+      },
+      "change": {
+        "filmMaker, expert2, expert1, game, hdrFilmMaker, hdrCinema, hdrCinemaBright, hdrGame, dolbyHdrCinema, dolbyHdrCinemaBright, dolbyHdrGame": {
+          "colorTemperature": -40
+        }
+      }
+    },
+    "2026": {
+      "sources": [
+        "sheet"
+      ],
+      "modes": {
+        "filmMaker, expert2": {
+          "use": [
+            "sheet all",
+            "sheet sdr"
+          ]
+        },
+        "expert1": {
+          "use": [
+            "sheet all",
+            "sheet sdr"
+          ],
+          "set": {
+            "gamma": "medium"
+          }
+        },
+        "game": {
+          "use": [
+            "sheet all",
+            "sheet sdr",
+            "sheet game"
+          ]
+        },
+        "hdrFilmMaker, hdrCinema, hdrCinemaBright": {
+          "use": [
+            "sheet all",
+            "sheet hdr"
+          ]
+        },
+        "hdrGame": {
+          "use": [
+            "sheet all",
+            "sheet hdr",
+            "sheet game"
+          ],
+          "set": {
+            "hdrDynamicToneMapping": "HGIG"
+          }
+        },
+        "dolbyHdrCinema, dolbyHdrCinemaBright": {
+          "use": [
+            "sheet all",
+            "sheet dolby"
+          ]
+        },
+        "dolbyHdrGame": {
+          "use": [
+            "sheet all",
+            "sheet dolby",
+            "sheet game"
+          ]
+        }
+      },
+      "change": {
+        "filmMaker, expert2, expert1, game, hdrFilmMaker, hdrCinema, hdrCinemaBright, hdrGame, dolbyHdrCinema, dolbyHdrCinemaBright, dolbyHdrGame": {
+          "colorTemperature": -40
+        }
+      }
+    }
+  },
+  "models": {
+    "B9": {
+      "year": 2019,
+      "peak": []
+    },
+    "C9": {
+      "year": 2019,
+      "peak": []
+    },
+    "E9": {
+      "year": 2019,
+      "peak": []
+    },
+    "W9": {
+      "year": 2019,
+      "peak": []
+    },
+    "Z9": {
+      "year": 2019,
+      "peak": []
+    },
+    "BX": {
+      "year": 2020,
+      "peak": []
+    },
+    "CX": {
+      "year": 2020,
+      "peak": []
+    },
+    "GX": {
+      "year": 2020,
+      "peak": []
+    },
+    "WX": {
+      "year": 2020,
+      "peak": []
+    },
+    "ZX": {
+      "year": 2020,
+      "peak": []
+    },
+    "A1": {
+      "year": 2021,
+      "source": "a1",
+      "peak": []
+    },
+    "B1": {
+      "year": 2021,
+      "source": "b1",
+      "peak": []
+    },
+    "C1": {
+      "year": 2021,
+      "peak": []
+    },
+    "G1": {
+      "year": 2021,
+      "source": "g1",
+      "peak": [
+        [
+          55,
+          77,
+          800
+        ]
+      ]
+    },
+    "R1": {
+      "year": 2021,
+      "peak": []
+    },
+    "Z1": {
+      "year": 2021,
+      "peak": []
+    },
+    "A2": {
+      "year": 2022,
+      "peak": [],
+      "room": {}
+    },
+    "B2": {
+      "year": 2022,
+      "peak": [],
+      "room": {}
+    },
+    "C2": {
+      "year": 2022,
+      "peak": [
+        [
+          42,
+          83,
+          800
+        ]
+      ],
+      "room": {
+        "film": [
+          27,
+          63
+        ],
+        "game": [
+          42,
+          100
+        ]
+      }
+    },
+    "G2": {
+      "year": 2022,
+      "peak": [
+        [
+          55,
+          97,
+          1000
+        ]
+      ],
+      "room": {
+        "film": [
+          27,
+          63
+        ],
+        "game": [
+          42,
+          100
+        ]
+      }
+    },
+    "Z2": {
+      "year": 2022,
+      "peak": [],
+      "room": {}
+    },
+    "Flex": {
+      "year": 2022,
+      "code": "LX",
+      "peak": [],
+      "room": {}
+    },
+    "A3": {
+      "year": 2023,
+      "peak": [],
+      "room": {}
+    },
+    "B3": {
+      "year": 2023,
+      "peak": [],
+      "room": {}
+    },
+    "C3": {
+      "year": 2023,
+      "peak": [
+        [
+          42,
+          83,
+          800
+        ]
+      ],
+      "room": {
+        "film": [
+          27,
+          63
+        ],
+        "game": [
+          42,
+          100
+        ]
+      }
+    },
+    "G3": {
+      "year": 2023,
+      "peak": [
+        [
+          55,
+          77,
+          1500
+        ],
+        [
+          83,
+          97,
+          1000
+        ]
+      ],
+      "room": {
+        "film": [
+          20,
+          47
+        ],
+        "game": [
+          27,
+          63
+        ]
+      }
+    },
+    "M3": {
+      "year": 2023,
+      "peak": [],
+      "room": {}
+    },
+    "Z3": {
+      "year": 2023,
+      "peak": [],
+      "room": {}
+    },
+    "B4": {
+      "year": 2024,
+      "peak": [],
+      "room": {
+        "film": [
+          27,
+          63
+        ],
+        "game": [
+          42,
+          100
+        ]
+      }
+    },
+    "C4": {
+      "year": 2024,
+      "peak": [
+        [
+          42,
+          48,
+          800
+        ],
+        [
+          55,
+          83,
+          1000
+        ]
+      ],
+      "room": {
+        "film": [
+          27,
+          63
+        ],
+        "game": [
+          42,
+          100
+        ]
+      }
+    },
+    "G4": {
+      "year": 2024,
+      "peak": [
+        [
+          55,
+          83,
+          1500
+        ],
+        [
+          97,
+          97,
+          1000
+        ]
+      ],
+      "room": {
+        "film": [
+          20,
+          47
+        ],
+        "game": [
+          27,
+          63
+        ]
+      }
+    },
+    "M4": {
+      "year": 2024,
+      "peak": [],
+      "room": {}
+    },
+    "T4": {
+      "year": 2024,
+      "peak": [],
+      "room": {}
+    },
+    "B5": {
+      "year": 2025,
+      "peak": [],
+      "room": {}
+    },
+    "C5": {
+      "year": 2025,
+      "peak": [
+        [
+          42,
+          48,
+          800
+        ]
+      ],
+      "room": {
+        "film": [
+          27,
+          63
+        ],
+        "game": [
+          42,
+          100
+        ]
+      }
+    },
+    "G5": {
+      "year": 2025,
+      "peak": [
+        [
+          55,
+          97,
+          2500
+        ]
+      ],
+      "room": {
+        "film": [
+          16,
+          37
+        ],
+        "game": [
+          16,
+          37
+        ]
+      }
+    },
+    "M5": {
+      "year": 2025,
+      "peak": [],
+      "room": {}
+    },
+    "B6": {
+      "year": 2026,
+      "peak": [],
+      "room": {}
+    },
+    "C6": {
+      "year": 2026,
+      "peak": [],
+      "room": {
+        "film": [
+          27,
+          63
+        ],
+        "game": [
+          42,
+          100
+        ]
+      }
+    },
+    "G6": {
+      "year": 2026,
+      "peak": [
+        [
+          55,
+          97,
+          2500
+        ]
+      ],
+      "room": {
+        "film": [
+          16,
+          37
+        ]
+      }
+    },
+    "W6": {
+      "year": 2026,
+      "peak": [],
+      "room": {}
+    },
+    "C6H": {
+      "year": 2026,
+      "peak": [],
+      "room": {
+        "film": [
+          16,
+          37
+        ],
+        "game": [
+          16,
+          37
+        ]
+      }
+    }
+  },
+  "sources": {
+    "cura": {
+      "name": "Cura for the Gamer: LG OLED",
+      "url": "https://curaforthegamer.com/optimize/optimize-your-lg-oled-tv-for-gaming"
+    },
+    "a1": {
+      "name": "Tech Steve: LG A1",
+      "url": "https://techstevehd.com/tv-settings/lg-a1-2021-us-picture-settings"
+    },
+    "b1": {
+      "name": "Tech Steve: LG B1",
+      "url": "https://techstevehd.com/tv-settings/lg-b1-2021-us-picture-settings"
+    },
+    "c1": {
+      "name": "Tech Steve: LG C1",
+      "url": "https://techstevehd.com/tv-settings/lg-c1-2021-us-picture-settings"
+    },
+    "g1": {
+      "name": "Tech Steve: LG G1",
+      "url": "https://techstevehd.com/tv-settings/lg-g1-2021-us-picture-settings"
+    },
+    "sheet": {
+      "name": "Recommended Settings Guide for LG OLED TV",
+      "url": "https://docs.google.com/spreadsheets/d/e/2PACX-1vQ_-y8FEqZwFatfvwnScaiu89WJkYx0M_8UsKqiOlx7e6HpWJ8swTGBu1pg-jqTSewuLPkRrd-n5qkN/pubhtml"
+    }
+  }
+}

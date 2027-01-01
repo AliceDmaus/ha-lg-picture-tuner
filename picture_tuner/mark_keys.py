@@ -1,4 +1,4 @@
-"""Once after an update: up to version 2026.12.23.2 this app always paired without LG's signature. The original now
+"""Once after an update: up to version 2026.12.23.2 this app always paired without LG's signature. The app now
 decides per TV by a mark next to the key; without it these TVs would get the signature and refuse the connection."""
 from pathlib import Path
 

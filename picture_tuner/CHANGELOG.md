@@ -1,5 +1,14 @@
 # Changelog
 
+## Next
+
+- **New page with four tabs:** Now, Picture, Devices and TV, instead of one very long page. On a computer the tabs are at the side and the cards in two columns.
+- **Now** says in one line whether the picture is right, with one button to apply the advice and one to undo it.
+- **Each device has a page of its own** with its steps, LG's game menu and, for a PC, the exact menus of the NVIDIA, AMD and Intel drivers. Devices and steps can be read while the TV is off, too.
+- A tap on a setting's name explains it, sets the advised value, pins it or locks it. Contrast, color, tint and sharpness are explained now as well.
+- "No signal" is shown when the device is off, instead of comparing a picture mode that is not its own.
+- The app stands on its own now: it no longer downloads the original project while it is built. Your pairing, profiles, locks and sent values stay.
+
 ## 2027.1.1.3
 
 - My devices: the mark for SDR or HDR no longer turns orange because the TV was in another picture mode for a moment, as happens while the signal changes. A new mode counts once it has lasted eight seconds, and never while the device sends no picture. A wrong mark from before goes away the next time the device sends that signal.
