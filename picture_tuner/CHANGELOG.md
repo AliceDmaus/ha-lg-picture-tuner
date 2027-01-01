@@ -1,6 +1,6 @@
 # Changelog
 
-## Next
+## 2027.1.1.5
 
 - **Connect your TV on the page itself:** search for it or enter its address, and accept the request on the TV. The address in the app's **Configuration** tab is gone; a TV that is connected already stays.
 - **A TV with a new address** is changed on the "TV" page and keeps its profiles, locks and devices.
