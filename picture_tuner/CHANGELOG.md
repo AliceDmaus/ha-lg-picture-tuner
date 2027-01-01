@@ -1,5 +1,9 @@
 # Changelog
 
+## 2027.1.1.2
+
+- Game menu, AI and logo: the value sent last now stands next to the words "Sent last", not only at the slider.
+
 ## 2027.1.1.1
 
 - **New: LG's game menu.** Game genre, black and white stabilizer, game contrast, game black level, fine tuning of dark areas and Prevent Input Delay can be set from the page, one by one or all to the guide's values. Shown while a PC or console is on.

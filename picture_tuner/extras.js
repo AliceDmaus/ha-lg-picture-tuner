@@ -1,12 +1,12 @@
 // LG's game menu, the AI picture functions and the logo dimming. The TV takes them but never tells their values, so the
 // page shows what it sent last. 4:4:4 Pass Through is different: the TV tells it.
 Object.assign(I18N.en.ui, { gameMenu: 'Game menu', gameMenuHint: 'The TV does not tell these values. You see what this page sent last; changes with the remote do not show here.',
-  sendGuide: 'The guide’s values', send: 'Send', willSend: 'Sends: ', sentLast: 'sent last', unknownNow: 'not known', sent: 'Sent: ', guideSays: 'Guide: ',
+  sendGuide: 'The guide’s values', send: 'Send', willSend: 'Sends: ', sentLast: 'Sent last: ', unknownNow: 'Sent last: –', sent: 'Sent: ', guideSays: 'Guide: ',
   notSure: 'Your model is not known here, so a TV may ignore some of these.', genreNote: 'another genre may bring its own values for the picture settings below', screenCare: 'AI and logo', aiOff: 'AI picture functions', turnOff: 'Turn off',
   logoHint: 'dims still logos. Off is more accurate, but still images can burn in sooner',
   pass444: '4:4:4 Pass Through', pass444Pc: 'full color resolution, right for a PC', pass444Film: 'leave it off if you also watch films on the console' });
 Object.assign(I18N.de.ui, { gameMenu: 'Spiele-Menü', gameMenuHint: 'Der TV verrät diese Werte nicht. Du siehst, was diese Seite zuletzt gesendet hat. Änderungen mit der Fernbedienung erscheinen hier nicht.',
-  sendGuide: 'Empfohlene Werte', send: 'Senden', willSend: 'Sendet: ', sentLast: 'zuletzt gesendet', unknownNow: 'nicht bekannt', sent: 'Gesendet: ', guideSays: 'Empfohlen: ',
+  sendGuide: 'Empfohlene Werte', send: 'Senden', willSend: 'Sendet: ', sentLast: 'Zuletzt gesendet: ', unknownNow: 'Zuletzt gesendet: –', sent: 'Gesendet: ', guideSays: 'Empfohlen: ',
   notSure: 'Dein Modell ist hier nicht bekannt, der TV ignoriert davon vielleicht etwas.', genreNote: 'ein anderes Genre kann eigene Werte für die Bildeinstellungen darunter mitbringen', screenCare: 'AI und Logo', aiOff: 'AI-Bildfunktionen', turnOff: 'Ausschalten',
   logoHint: 'dunkelt stehende Logos ab. Aus ist genauer, aber Standbilder können eher einbrennen',
   pass444: '4:4:4-Durchleitung', pass444Pc: 'volle Farbauflösung, richtig für den PC', pass444Film: 'lass sie aus, wenn du an der Konsole auch Filme schaust' });
@@ -40,7 +40,7 @@ function sendExtras(row, values) {
 /** One setting: what was sent last, or nothing chosen while that is not known. */
 function extraRow(key, spec, hint) {
   const last = extras.sent[key], known = last !== undefined, row = el('div', { className:'row' });
-  const small = el('small', { textContent: [known ? T.ui.sentLast : T.ui.unknownNow, hint].filter(Boolean).join(' · ') });
+  const small = el('small', { textContent: [known ? T.ui.sentLast + extraValue(key, last) : T.ui.unknownNow, hint].filter(Boolean).join(' · ') });
   row.append(el('span', { className:'k', textContent: extraName(key) }, small));
   if (spec[0] === 'enum') {
     const sel = el('select', { ariaLabel: extraName(key) });
@@ -81,7 +81,7 @@ function renderExtras() {
   }
   const off = Object.keys(extras.ai).every(k => extras.sent[k] === 'off');
   $('#care').replaceChildren(
-    buttonRow(T.ui.aiOff, T.ui.willSend + extraText(extras.ai) + (off ? ' · ' + T.ui.sentLast : ''), T.ui.turnOff, extras.ai),
+    buttonRow(T.ui.aiOff, (off ? T.ui.sentLast : T.ui.willSend) + extraText(extras.ai), T.ui.turnOff, extras.ai),
     extraRow('logoLuminanceAdjust', extras.logo, T.ui.guideSays + extraValue('logoLuminanceAdjust', 'off') + ' · ' + T.ui.logoHint));
 }
 
