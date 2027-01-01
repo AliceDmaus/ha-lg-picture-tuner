@@ -1,4 +1,4 @@
-"""Where the TVs are: data/config.json, overridden by environment variables."""
+"""The TVs and what the person set for each: data/config.json."""
 import ipaddress
 import json
 import os
@@ -9,14 +9,8 @@ from pathlib import Path
 DEFAULT_PORT = 8080
 _lock = threading.Lock()  # the page of one TV must not undo what the page of another has just saved
 
-# How to run this program again, as messages should say it: install.sh puts Python into .venv,
-# and the Docker image sets TUNER_COMMAND.
-ROOT = Path(__file__).resolve().parent.parent
-COMMAND = os.environ.get("TUNER_COMMAND") or (
-    (".venv/bin/python" if (ROOT / ".venv/bin/python").exists() else "python") + " -m tuner")
 
-
-class ConfigError(Exception):
+class ConfigError(ValueError):
     pass
 
 
@@ -34,7 +28,7 @@ def clean_mac(mac):
 
 def clean_ip(ip):
     try:
-        return str(ipaddress.IPv4Address((ip or "").strip()))
+        return str(ipaddress.IPv4Address(str(ip or "").strip()))
     except ValueError:
         raise ConfigError(f"'{ip}' is not an IPv4 address") from None
 
@@ -66,15 +60,9 @@ def _write(raw):
 
 def load():
     """{port, tvs: [{id, name, ip, mac, model}]}. No mac: the TV cannot be turned on from the page. No model: not
-    chosen. No name: the model stands for it. TV_IP and TV_MAC replace the address of the first TV."""
+    chosen. No name: the model stands for it."""
     raw = _read()
     tvs = [dict(tv) for tv in raw["tvs"]]
-    if os.environ.get("TV_IP"):
-        tvs[:1] = [{**(tvs[0] if tvs else {"id": "tv1"}), "ip": os.environ["TV_IP"]}]
-    if os.environ.get("TV_MAC") and tvs:
-        tvs[0]["mac"] = os.environ["TV_MAC"]
-    if not tvs:
-        raise ConfigError("No TV set up yet. Run: " + COMMAND + " setup")
     try:
         port = int(os.environ.get("PORT") or raw.get("port") or DEFAULT_PORT)
     except ValueError:
@@ -88,24 +76,15 @@ def load():
     return {"port": port, "tvs": tvs}
 
 
-def has_tv(ip):
-    return any(tv.get("ip") == ip for tv in _read()["tvs"])
-
-
-def save_tv(ip, mac=None, name=None):
-    """Adds a TV, or updates the one with this MAC or address: a TV that moved to a new address stays the same TV.
-    Returns (path, whether it is new)."""
+def add_tv(ip):
+    """The new TV, as load() gives it."""
     with _lock:
         raw = _read()
-        tv = next((t for t in raw["tvs"] if mac and t.get("mac") == mac), None) \
-            or next((t for t in raw["tvs"] if t.get("ip") == ip), None)
-        new = tv is None
-        if new:
-            taken = {t.get("id") for t in raw["tvs"]}
-            tv = {"id": next(f"tv{n}" for n in range(1, len(taken) + 2) if f"tv{n}" not in taken)}
-            raw["tvs"].append(tv)
-        tv.update({k: v for k, v in {"ip": ip, "mac": mac, "name": name}.items() if v})
-        return _write(raw), new
+        taken = {t.get("id") for t in raw["tvs"]}
+        tv = {"id": next(f"tv{n}" for n in range(1, len(taken) + 2) if f"tv{n}" not in taken), "ip": clean_ip(ip)}
+        raw["tvs"].append(tv)
+        _write(raw)
+    return next(t for t in load()["tvs"] if t["id"] == tv["id"])
 
 
 def update_tv(tv_id, **values):

@@ -1,18 +1,21 @@
-"""python -m tuner [--demo] | setup | check | remove"""
+"""python -m tuner [--demo] [--port N]"""
 import argparse
+import asyncio
 import logging
 import sys
 import tempfile
+import time
 from pathlib import Path
 
-from . import config, recommend
+from . import config, pairing, recommend, supervisor
 from .app import App, Home
 from .devices import Seen
 from .presets import Presets
-from .supervisor import forget_address
 from .server import serve
 from .tv import TV
 from .undo import UndoLog
+
+log = logging.getLogger("tuner")
 
 
 def demo():
@@ -21,40 +24,86 @@ def demo():
     folder, profiles = Path(tempfile.mkdtemp()), recommend.load_profiles()
     second = FakeClient(mode="hdrGame", app="com.webos.app.hdmi1", board="HE_DTV_W24G_AFABATAA")
     tvs = {"tv1": fake_tv(), "tv2": fake_tv(second)}
+    tvs["tv2"].ip = "192.0.2.2"
     for n, label, icon in ((0, "Switch 2", "gameconsole"), (2, "PC", "pc")):
         tvs["tv1"].fake.inputs[n].update(label=label, icon=f"x/{icon}.png")
     return Home({k: App(tv, UndoLog(folder / f"undo-{k}.json"), profiles) for k, tv in tvs.items()},
-                {"tv1": "Living room", "tv2": "Bedroom"})
+                {"tv1": "Living room", "tv2": "Bedroom"}, links=DemoLinks(folder, profiles))
 
 
 def forget(tv_id, ip):
     """Its files go too: the next TV that is added may get the same id."""
-    forget_address(ip)
     config.remove_tv(ip)
     for name in ("undo.json" if tv_id == "tv1" else f"undo-{tv_id}.json", f"seen-{tv_id}.json"):
         (config.data_dir() / name).unlink(missing_ok=True)
 
 
+def app_of(tv, profiles):
+    data = config.data_dir()
+
+    def save(key):
+        return lambda value: config.update_tv(tv["id"], **{key: value})
+    # The first TV's file keeps the name it had when there could be only one.
+    undo = UndoLog(data / ("undo.json" if tv["id"] == "tv1" else f"undo-{tv['id']}.json"))
+    return App(TV(tv["ip"], tv["mac"], data / "keys.sqlite"), undo, profiles, model=tv["model"], save_model=save("model"),
+               room=tv.get("room"), save_room=save("room"), saved_devices=tv.get("devices"), save_devices=save("devices"),
+               locked=tv.get("locked"), save_locked=save("locked"), own=Presets(tv.get("presets"), save("presets")),
+               sent=tv.get("sent"), save_sent=save("sent"), last=tv.get("last"), save_last=save("last"),
+               seen=Seen(data / f"seen-{tv['id']}.json"))
+
+
+class Links:
+    """Finding and connecting TVs, for Home."""
+
+    def __init__(self, profiles):
+        self.profiles = profiles
+
+    def find(self, known):
+        """known: addresses of TVs in the list. They may be in another network than Home Assistant."""
+        own = supervisor.addresses() or [a for a in [pairing.own_address()] if a]
+        around = asyncio.run(pairing.scan(own))
+        there = [ip for ip in known if ip not in around and asyncio.run(pairing.port_open(ip))]
+        return [*around, *there]
+
+    def pair(self, ip, old_ip):
+        config.data_dir().mkdir(parents=True, exist_ok=True)
+        asyncio.run(pairing.pair(ip, config.data_dir() / "keys.sqlite", old_ip))
+
+    def add(self, ip):
+        tv = config.add_tv(ip)
+        return tv["id"], app_of(tv, self.profiles)
+
+    def move(self, tv_id, ip):
+        config.update_tv(tv_id, ip=ip)
+
+
+class DemoLinks:
+    def __init__(self, folder, profiles):
+        self.folder, self.profiles = folder, profiles
+
+    def find(self, known):
+        time.sleep(1)
+        return [*known, "192.0.2.30"]
+
+    def pair(self, ip, old_ip):
+        time.sleep(3)
+        if ip.endswith(".99"):
+            raise pairing.PairError("silent", "no answer")
+
+    def add(self, ip):
+        from .fake_tv import fake_tv
+        tv = fake_tv()
+        tv.ip = ip
+        return "tv" + ip, App(tv, UndoLog(self.folder / f"undo-{ip}.json"), self.profiles)
+
+    def move(self, tv_id, ip):
+        pass
+
+
 def home_of(tvs):
-    data, profiles, apps = config.data_dir(), recommend.load_profiles(), {}
-    for tv in tvs:
-        # The first TV's file keeps the name it had when there could be only one.
-        undo = UndoLog(data / ("undo.json" if tv["id"] == "tv1" else f"undo-{tv['id']}.json"))
-        apps[tv["id"]] = App(TV(tv["ip"], tv["mac"], data / "keys.sqlite"), undo, profiles, model=tv["model"],
-                             save_model=lambda model, tv_id=tv["id"]: config.update_tv(tv_id, model=model),
-                             room=tv.get("room"),
-                             save_room=lambda room, tv_id=tv["id"]: config.update_tv(tv_id, room=room),
-                             saved_devices=tv.get("devices"),
-                             save_devices=lambda saved, tv_id=tv["id"]: config.update_tv(tv_id, devices=saved),
-                             locked=tv.get("locked"),
-                             save_locked=lambda locked, tv_id=tv["id"]: config.update_tv(tv_id, locked=locked),
-                             own=Presets(tv.get("presets"), lambda saved, tv_id=tv["id"]: config.update_tv(tv_id, presets=saved)),
-                             sent=tv.get("sent"),
-                             save_sent=lambda sent, tv_id=tv["id"]: config.update_tv(tv_id, sent=sent),
-                             last=tv.get("last"),
-                             save_last=lambda last, tv_id=tv["id"]: config.update_tv(tv_id, last=last),
-                             seen=Seen(data / f"seen-{tv['id']}.json"))
-    return Home(apps, {tv["id"]: tv["name"] for tv in tvs}, lambda tv_id, name: config.update_tv(tv_id, name=name), forget)
+    profiles = recommend.load_profiles()
+    return Home({tv["id"]: app_of(tv, profiles) for tv in tvs}, {tv["id"]: tv["name"] for tv in tvs},
+                lambda tv_id, name: config.update_tv(tv_id, name=name), forget, Links(profiles), profiles)
 
 
 def run(args):
@@ -65,7 +114,7 @@ def run(args):
         home = home_of(settings["tvs"])
     port = args.port or settings["port"]
     server = serve(home, port)
-    print(f"Open http://localhost:{port} here, or this computer's address with :{port} from a phone.", flush=True)
+    log.info("The page is ready." if home.apps else "The page is ready. Connect your TV there.")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -78,21 +127,9 @@ def main():
     parser = argparse.ArgumentParser(prog="python -m tuner", description="Picture settings of an LG TV as a web page")
     parser.add_argument("--demo", action="store_true", help="run with a pretend TV")
     parser.add_argument("--port", type=int, help="port for the page (default 8080)")
-    sub = parser.add_subparsers(dest="command")
-    setup = sub.add_parser("setup", help="find the TV, pair with it and save its address")
-    setup.add_argument("--ip", help="the TV's address, if it is not found by itself or to add one more TV")
-    setup.add_argument("--all", action="store_true", help="add every TV that is found")
-    setup.add_argument("--name", help="what to call the TV on the page, for example \"Bedroom\"")
-    setup.add_argument("--mac", help="the TV's MAC address, if it is not found by itself")
-    sub.add_parser("check", help="say whether the TVs answer and what they are")
-    sub.add_parser("remove", help="forget a TV").add_argument("ip", help="its address")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     try:
-        if args.command:
-            from . import setup as commands
-            sys.exit({"setup": lambda: commands.setup(args.ip, args.mac, args.name, args.all), "check": commands.check,
-                      "remove": lambda: commands.remove(args.ip)}[args.command]())
         run(args)
     except config.ConfigError as e:
         sys.exit(str(e))

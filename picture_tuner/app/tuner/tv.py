@@ -32,8 +32,7 @@ class NotPaired(Exception):
     pass
 
 
-NOT_PAIRED = ("the TV does not allow this app to control it. Turn the TV on, restart the app in Home Assistant and accept "
-              "the request on the TV")
+NOT_PAIRED = "the TV does not allow this app to control it"
 
 
 def key_refused(error):
@@ -80,12 +79,12 @@ def unsigned(manifest):
 async def real_client(ip, key_file):
     from bscpylgtv import WebOsClient
     client = await WebOsClient.create(ip, key_file_path=str(key_file), states=[], connect_retry_attempts=2)
-    if await client.storage.get_key(_unsigned_mark(ip)):
+    if await client.storage.get_key(unsigned_mark(ip)):
         client.manifest = unsigned(client.manifest)
     return client
 
 
-def _unsigned_mark(ip):
+def unsigned_mark(ip):
     return f"{ip} unsigned"
 
 
@@ -104,7 +103,7 @@ async def connect_new(client, ip):
         await client.connect()
     # Not only after a refusal in this call: the TV may have been busy in between, and then this is the next call.
     if "signed" not in client.manifest:
-        await client.storage.set_key(_unsigned_mark(ip), True)
+        await client.storage.set_key(unsigned_mark(ip), True)
 
 
 class TV:
@@ -115,6 +114,7 @@ class TV:
         self._make_client, self._reachable, self._wake = make_client, reachable, wake
         self._client = None
         self._idle = None
+        self._paused = False
         self._no_444 = 0  # until when not to ask for it
         self._keys, self._keys_until = None, 0  # picture keys the TV took, once it had refused one
         self._loop = asyncio.new_event_loop()
@@ -135,10 +135,23 @@ class TV:
         self._thread.join()
         self._loop.close()
 
+    def pause(self):
+        """Leaves the TV alone, so that nothing disturbs the request for permission that is on its screen."""
+        async def work():
+            async with self._connecting:
+                self._paused = True
+                await self._drop()
+        self.run(work())
+
+    def resume(self, ip):
+        self.ip, self._paused = ip, False
+
     # --- connection
 
     async def _connected(self):
         async with self._connecting:
+            if self._paused:
+                raise Offline("the TV is being connected")
             if self._client and self._client.is_connected():
                 self._stay()
                 return self._client
@@ -260,10 +273,10 @@ class TV:
         power = (await client.get_power_state()).get("state")
         if power in OFF_STATES:
             return {"online": False}
-        picture, sound, app, output, inputs = await asyncio.gather(
+        picture, sound, app, inputs = await asyncio.gather(
             self._picture(client), client.get_system_settings("sound", ["soundMode"]), client.get_current_app(),
-            client.get_sound_output(), client.get_inputs(), return_exceptions=True)
-        for r in (picture, sound, app, output, inputs):  # a lost connection is not a missing setting
+            client.get_inputs(), return_exceptions=True)
+        for r in (picture, sound, app, inputs):  # a lost connection is not a missing setting
             if isinstance(r, BaseException) and not type(r).__name__.startswith("PyLGTV"):
                 raise r
         s = {"online": True, "power": power}
@@ -279,8 +292,7 @@ class TV:
         s["pass444"] = await self._pass444(client)
         s["frameInfo"] = await self._frame_info(client)
         if not isinstance(app, Exception):
-            s["now"] = describe(app, None if isinstance(output, Exception) else output,
-                                inputs if isinstance(inputs, list) else [])
+            s["now"] = describe(app, inputs if isinstance(inputs, list) else [])
         return s
 
     def state(self):
@@ -396,17 +408,8 @@ def input_key(app):
     return "hdmi" + app[len(prefix):] if app and app.startswith(prefix) else (app or "unknown")
 
 
-def describe(app, output, inputs):
-    """The current app or HDMI input (with the device's own name) and where the sound goes."""
-    def device(i):
-        subs = i.get("subList") or []
-        return next((d.get("osdName") for d in subs if d.get("id") == "SIMPLINK"), None) or i.get("label")
+def describe(app, inputs):
+    """The current app or HDMI input, with the device's own name."""
     src = next((i for i in inputs if i.get("appId") == app), None)
-    arc = next((i for i in inputs if any(d.get("connectedInput") == "ARC" for d in i.get("subList") or [])), None)
-    return {
-        "app": app,
-        "key": input_key(app),
-        "input": src and {"port": src.get("port"), "name": device(src)},
-        "soundOutput": output,
-        "arcDevice": arc and device(arc),
-    }
+    name = src and next((d.get("osdName") for d in src.get("subList") or [] if d.get("id") == "SIMPLINK"), None)
+    return {"app": app, "key": input_key(app), "input": src and {"port": src.get("port"), "name": name or src.get("label")}}

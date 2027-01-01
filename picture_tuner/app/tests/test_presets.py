@@ -4,7 +4,7 @@ import os
 import threading
 from unittest import mock
 
-from tuner import config, devices, supervisor
+from tuner import config, devices
 
 from .home import HomeCase
 
@@ -72,55 +72,18 @@ class PresetsTest(HomeCase):
 class RemoveTest(HomeCase):
     TVS = {**HomeCase.TVS, "192.0.2.11": {"mode": "hdrGame", "app": "com.webos.app.hdmi1"}}
 
-    def setUp(self):
-        super().setUp()
-        self.options, self.posts, self.fails = {"tv_ip": "192.0.2.10"}, [], False
-        case = self
-
-        class Supervisor(http.server.BaseHTTPRequestHandler):
-            def out(self, body, code=200):
-                self.send_response(code)
-                self.end_headers()
-                self.wfile.write(json.dumps(body).encode())
-
-            def do_GET(self): self.out({"data": {"options": case.options}}, 500 if case.fails else 200)
-
-            def do_POST(self):
-                case.posts.append((self.path, json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
-                self.out({})
-
-            def log_message(self, *args): pass
-
-        server = http.server.HTTPServer(("127.0.0.1", 0), Supervisor)
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        self.addCleanup(server.server_close)
-        self.addCleanup(server.shutdown)
-        for patch in (mock.patch.object(supervisor, "URL", f"http://127.0.0.1:{server.server_port}/"),
-                      mock.patch.dict(os.environ, {"SUPERVISOR_TOKEN": "t"}), mock.patch.object(devices, "SETTLE", 0)):
-            patch.start()
-            self.addCleanup(patch.stop)
-
     def test_remove(self):
-        self.home.state("tv1")
+        with mock.patch.object(devices, "SETTLE", 0):
+            self.home.state("tv1")
         self.app.set("sharpness", 3)
         self.app.apply_advice()
         self.assertTrue((self.data / "undo.json").exists() and (self.data / "seen-tv1.json").exists())
         for bad in ("tv9", None):
             with self.refused(bad):
                 self.home.remove(bad)
-        self.fails = True
-        with self.refused("Home Assistant fails"):
-            self.home.remove("tv1")
-        self.assertEqual(len(config.load()["tvs"]), 2)
-        self.fails = False
         self.home.remove("tv1")
-        self.assertEqual(self.posts, [("/options", {"options": {"tv_ip": ""}})])
         self.assertEqual([t["id"] for t in config.load()["tvs"]], ["tv2"])
         self.assertEqual(self.home.state("tv1")["tv"], "tv2")
         self.assertEqual([f.name for f in self.data.iterdir() if "tv1" in f.name or f.name == "undo.json"], [])
-        with self.refused("the last one"):
-            self.home.remove("tv2")
-
-    def test_another_address_in_the_options_stays(self):
         self.home.remove("tv2")
-        self.assertEqual(self.posts, [])
+        self.assertEqual((config.load()["tvs"], self.home.state(None)["tvs"]), ([], []))

@@ -70,7 +70,7 @@ export async function show() {
   if (text === lastState) return s;
   lastState = text;
   Object.assign(S, {
-    online: s.online, error: s.error, tvs: s.tvs, tv: s.tv, model: s.model, now: s.now, options: s.options, modes: s.pictureModes,
+    online: s.online, error: s.error, tvs: s.tvs, tv: s.tv || '', pairing: s.pairing, unpaired: s.unpaired, model: s.model, now: s.now, options: s.options, modes: s.pictureModes,
     inputs: s.inputs, pass444: s.pass444, advice: s.advice, room: s.room, size: s.size, frameInfo: s.frameInfo, extras: s.extras,
     devices: s.devices || S.devices, locked: s.locked || [], presets: s.presets || [],
     values: s.online ? { ...s.picture, soundMode: s.soundMode } : undefined,
@@ -120,7 +120,7 @@ export function chooseTv(id) {
   try { localStorage.setItem(TV_KEY, id); } catch { /* then only for now */ }
   epoch++;  // a reading of the other TV that is still on its way must not be shown
   lastState = '';
-  Object.assign(S, { online: undefined, values: undefined, error: undefined, devices: [], inputs: undefined, extras: undefined, now: undefined });
+  Object.assign(S, { online: undefined, values: undefined, error: undefined, unpaired: undefined, devices: [], inputs: undefined, extras: undefined, now: undefined });
   page.draw(true);
   return show().catch(e => say(ui().error + e.message, true)).finally(() => page.follow());
 }

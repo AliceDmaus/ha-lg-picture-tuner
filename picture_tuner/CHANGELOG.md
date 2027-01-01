@@ -2,7 +2,11 @@
 
 ## Next
 
-- The log no longer says that the TV's MAC address is missing when it is known.
+- **Connect your TV on the page itself:** search for it or enter its address, and accept the request on the TV. The address in the app's **Configuration** tab is gone; a TV that is connected already stays.
+- **A TV with a new address** is changed on the "TV" page and keeps its profiles, locks and devices.
+- A TV that was reset, or whose permission was deleted, can be connected again from the page.
+- **Now is tidier:** it shows the picture, the room, your pinned settings and your profiles as buttons, and what is still open on other devices. The details (color gamut, gamma, sound and so on) are gone. The button for LG's frame rate display moved to the page of the device that is on.
+- The app may now ask Home Assistant in which network it is. It needs that to search.
 
 ## 2027.1.1.4
 

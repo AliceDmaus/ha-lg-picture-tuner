@@ -17,7 +17,5 @@ ingress_port: 8080
 panel_icon: mdi:television-shimmer
 panel_title: TV Picture
 panel_admin: true
-options:
-  tv_ip: ""
-schema:
-  tv_ip: str?
+# Only to ask in which network Home Assistant is, to search a TV there.
+hassio_api: true

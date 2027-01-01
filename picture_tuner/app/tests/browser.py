@@ -30,7 +30,6 @@ class PageCase(unittest.TestCase):
         self.home._forget = lambda tv, ip: None
         for a in self.home.apps.values():
             a.settle = 0.3
-            a.tv.ip = "192.0.2.1"
         self.home.app("tv1").set_model("G3")
         self.client = self.home.app("tv1").tv.fake
         web = server.serve(self.home, 0, address="127.0.0.1")
@@ -165,13 +164,16 @@ class PhoneTest(PageCase):
         self.shows("12", ".set:has([aria-label='Kontrast anpassen']) b")
 
     def test_profiles(self):
+        self.page.get_by_text("Erstes Profil speichern").click()
         name, card = self.page.get_by_label("Name des neuen Profils"), self.card("Meine Profile")
         name.fill("Filmabend")
         self.page.wait_for_timeout(2500)
         self.assertEqual(name.input_value(), "Filmabend")
         card.get_by_role("button", name="Speichern").click()
         self.says("Profil gespeichert: Filmabend")
-        self.shows("SDR · aktiv")
+        load = card.get_by_role("button", name="Laden: Filmabend")
+        self.page.wait_for_function("document.querySelector('.profiles [aria-pressed=true]')")
+        self.shot("now-profiles")
         self.assertEqual(name.input_value(), "")
         name.fill("Filmabend")
         name.press("Enter")
@@ -179,7 +181,7 @@ class PhoneTest(PageCase):
         self.says("Profil gespeichert: Filmabend")
         self.client.mode = "eco"
         self.shows("Anderer Bildmodus empfohlen")
-        card.get_by_role("button", name="Laden: Filmabend").click()
+        load.click()
         self.says("Profil geladen: Filmabend")
         self.assertEqual(self.client.mode, "filmMaker")
         card.get_by_role("button", name="Löschen").click()
@@ -188,6 +190,7 @@ class PhoneTest(PageCase):
         self.assertEqual(card.get_by_role("button", name="Löschen").count(), 0)
 
     def test_overwriting_is_asked_for_each_name(self):
+        self.page.get_by_text("Erstes Profil speichern").click()
         name, card = self.page.get_by_label("Name des neuen Profils"), self.card("Meine Profile")
         save = card.get_by_role("button", name="Speichern")
         for one in ("Film", "Filmabend"):
@@ -341,7 +344,96 @@ class PhoneTest(PageCase):
         self.says("Fernseher entfernt")
         self.assertEqual(pick.count(), 0)
         self.shows("Living room")
-        self.assertEqual(self.page.get_by_role("button", name="Entfernen").count(), 0)
+        self.page.get_by_role("button", name="Entfernen").click()
+        self.page.get_by_role("button", name="Wirklich?").click()
+        self.says("Fernseher entfernt")
+        self.shows("Fernseher verbinden")  # the last one is gone
+
+    def test_what_is_open_elsewhere(self):
+        self.assertEqual(self.card("Bei anderen Geräten offen").count(), 0)
+        self.client.mode, self.client.current = "eco", "com.webos.app.hdmi1"
+        self.shows("Switch 2", ".source")
+        self.page.wait_for_timeout(2500)
+        self.client.current = "com.webos.app.hdmi3"
+        self.shot("now-others")
+        self.card("Bei anderen Geräten offen").get_by_role("button", name="Switch 2").click()
+        self.shows("Was abweicht")
+        self.page.go_back()
+        self.shows("Bei anderen Geräten offen")
+
+    def test_frame_rate_on_the_tv(self):
+        self.tab("Geräte")
+        self.page.locator(".device", has_text="läuft gerade").click()
+        self.page.get_by_role("button", name="Am TV zeigen").click()
+        self.says("Schau auf den TV")
+        self.page.get_by_role("button", name="Am TV ausblenden").click()
+        self.says("Einblendung geschlossen")
+
+    def test_the_first_tv(self):
+        for tv in list(self.home.apps):
+            self.home.remove(tv)
+        self.shows("Fernseher verbinden")
+        self.assertFalse(self.page.locator("nav").is_visible())
+        self.shot("welcome")
+        self.page.get_by_role("button", name="TV suchen").click()
+        self.shows("192.0.2.30")
+        self.shot("welcome-found")
+        self.page.locator(".found").get_by_role("button", name="Verbinden").click()
+        self.shows("Schau auf den TV")
+        self.shot("welcome-waiting")
+        self.says("Fernseher verbunden")
+        self.shows("Werte weichen ab")
+        self.assertTrue(self.page.locator("nav").is_visible())
+        self.assertEqual([t["ip"] for t in self.home.tvs()], ["192.0.2.30"])
+
+    def test_one_more_tv_by_its_address(self):
+        self.tab("TV")
+        self.page.get_by_text("TV suchen oder hinzufügen").click()
+        card = self.page.locator(".card", has_text="TV suchen oder hinzufügen")
+        address = card.get_by_label("IP-Adresse des neuen Fernsehers")
+        for wrong, text in (("fernseher", "Das ist keine IP-Adresse"), ("192.0.2.2", "Ein anderer Fernseher")):
+            address.fill(wrong)
+            address.press("Enter")
+            self.says(text)
+        address.fill("192.0.2.99")
+        card.get_by_role("button", name="Verbinden").click()
+        self.shows("Unter dieser Adresse antwortet kein Fernseher")
+        self.shot("tv-failed")
+        address.fill("192.0.2.40")
+        address.press("Enter")
+        self.shows("Schau auf den TV")
+        self.page.reload()  # the page finds its way back
+        self.says("Fernseher verbunden")
+        self.assertEqual(self.page.locator(".top option").count(), 3)
+
+    def test_a_new_address(self):
+        self.tab("TV")
+        about = self.card("Dieser Fernseher")
+        about.get_by_label("IP-Adresse").fill("192.0.2.41")
+        about.get_by_role("button", name="Ändern").click()
+        self.shows("Schau auf den TV")
+        self.says("Fernseher verbunden")
+        self.assertEqual([t["ip"] for t in self.home.tvs()], ["192.0.2.41", "192.0.2.2"])
+        self.client.on = self.client.connected = False
+        self.page.get_by_text("TV suchen oder hinzufügen").click()
+        self.page.get_by_role("button", name="TV suchen", exact=True).click()
+        self.page.get_by_role("button", name="Das ist Living room").wait_for(timeout=8000)
+        self.shot("tv-moved")
+        self.client.on = True
+        self.page.get_by_role("button", name="Das ist Living room").click()
+        self.shows("Schau auf den TV")
+        self.says("Fernseher verbunden")
+        self.assertEqual(self.home.tvs()[0]["ip"], "192.0.2.30")
+
+    def test_a_tv_that_forgot_the_app(self):
+        self.client.paired = self.client.connected = False
+        self.shows("Der TV erlaubt die Verbindung nicht mehr")
+        self.shot("unpaired")
+        self.page.get_by_role("button", name="Neu verbinden").click()
+        self.shows("Schau auf den TV")
+        self.client.paired = True
+        self.says("Fernseher verbunden")
+        self.shows("Werte weichen ab")
 
     def test_a_tv_without_a_known_model(self):
         self.home.app("tv1").model = None

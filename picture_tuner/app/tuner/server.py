@@ -77,6 +77,8 @@ def make_handler(home):
                 "/api/lock": lambda: home.app(tv).set_lock(body.get("key"), body.get("locked")),
                 "/api/preset": lambda: home.app(tv).preset(body.get("do"), body.get("name"), body.get("replace")),
                 "/api/remove": lambda: home.remove(tv),
+                "/api/find": lambda: home.find(),
+                "/api/pair": lambda: home.pair(tv, body.get("ip"), body.get("new") is True),
                 "/api/extra": lambda: home.app(tv).set_extras(body.get("values")),
                 "/api/pass444": lambda: home.app(tv).set_pass444(body.get("id"), body.get("on")),
                 "/api/perfect": lambda: home.app(tv).perfect(),

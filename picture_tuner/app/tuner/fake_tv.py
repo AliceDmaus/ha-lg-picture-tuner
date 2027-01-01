@@ -96,7 +96,6 @@ class FakeClient:
         return (await self.get_system_settings("picture", keys))["settings"]
 
     async def get_current_app(self): return self.current
-    async def get_sound_output(self): return "external_arc"
     async def get_inputs(self): return copy.deepcopy(self.inputs)
     async def button(self, name): self.pressed = getattr(self, 'pressed', []) + [name]
     async def foreground(self, uri, payload):

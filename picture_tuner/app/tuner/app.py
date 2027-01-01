@@ -4,7 +4,8 @@ import threading
 import time
 
 from . import devices, extras, presets, recommend, schema
-from .tv import Offline, input_key
+from .config import clean_ip
+from .tv import NotPaired, Offline, input_key
 
 log = logging.getLogger("tuner")
 
@@ -40,11 +41,6 @@ class App:
     @property
     def profile(self):
         return self.profiles.get(self.model)
-
-    def schema(self):
-        return {"soundModes": schema.SOUND_MODES,
-                "models": [{"key": k, "name": p["name"], "sources": p["sources"], "peak": p.get("peak", [])} for k, p in
-                           sorted(self.profiles.items(), key=lambda kp: -kp[1]["year"])]}
 
     def set_model(self, model):
         if model not in (*self.profiles, NO_MODEL):
@@ -358,20 +354,28 @@ class App:
 class Home:
     """The TVs of this home; the page shows one at a time. Without an id it is the first."""
 
-    def __init__(self, apps, names=None, save_name=lambda tv, name: None, forget=lambda tv, ip: None):
-        self._forget, self._removing = forget, threading.Lock()
+    def __init__(self, apps, names=None, save_name=lambda tv, name: None, forget=lambda tv, ip: None, links=None,
+                 profiles=None):
+        """links: how to find, pair, add and move a TV, as in __main__."""
+        self._forget, self._links, self._listing = forget, links, threading.Lock()
         self.apps, self._names, self._save_name = apps, dict(names or {}), save_name
+        self._profiles = profiles or next(iter(apps.values())).profiles
+        self.pairing = None  # the last attempt to connect a TV; n counts them
 
     def id(self, tv):
         if tv and tv not in self.apps:
             raise ValueError("this TV is not in the list any more; reload the page")
+        if not self.apps:
+            raise ValueError("there is no TV yet")
         return tv or next(iter(self.apps))
 
     def app(self, tv):
         return self.apps[self.id(tv)]
 
     def schema(self):
-        return next(iter(self.apps.values())).schema()
+        return {"soundModes": schema.SOUND_MODES,
+                "models": [{"key": k, "name": p["name"], "sources": p["sources"], "peak": p.get("peak", [])} for k, p in
+                           sorted(self._profiles.items(), key=lambda kp: -kp[1]["year"])]}
 
     def tvs(self):
         """What to call each: the name the person gave it, or its model. The same name twice gets a number."""
@@ -379,30 +383,84 @@ class Home:
         for tv, app in self.apps.items():
             label = self._names.get(tv) or (app.profile["name"] if app.profile else "LG TV")
             seen[label] = seen.get(label, 0) + 1
-            labels.append({"id": tv, "name": self._names.get(tv),
+            labels.append({"id": tv, "name": self._names.get(tv), "ip": app.tv.ip,
                            "label": label if seen[label] == 1 else f"{label} · {seen[label]}"})
         return labels
 
     def state(self, tv):
         """One TV's state with the list of all. A TV that fails, or is not in the list any more, must not take the list
         away: it is how the person gets to another one."""
-        tv = tv if tv in self.apps else self.id(None)
+        apps, common = self.apps, {"tvs": self.tvs(), "pairing": self.pairing}
+        if not apps:
+            return {"online": False, "tv": None, **common}
+        tv = tv if tv in apps else next(iter(apps))
         try:
-            state = self.apps[tv].state()
+            state = apps[tv].state()
+        except NotPaired:
+            state = {"online": False, "unpaired": True}
         except Exception as e:
             log.warning("state of %s: %r", tv, e)
             state = {"online": False, "error": str(e) or type(e).__name__}
-        return {**state, "tv": tv, "tvs": self.tvs()}
+        return {**state, "tv": tv, **common}
 
     def remove(self, tv):
-        with self._removing:
+        with self._listing:
             if not tv or tv not in self.apps:
                 raise ValueError("this TV is not in the list any more; reload the page")
-            if len(self.apps) < 2:
-                raise ValueError("the only TV cannot be removed")
+            if self._waiting() and self.pairing["tv"] == tv:
+                raise ValueError("this TV is just being connected")
             self._forget(tv, self.apps[tv].tv.ip)
             self.apps = {k: app for k, app in self.apps.items() if k != tv}  # others may be reading the old one
+            self._names.pop(tv, None)  # the next one may get the same id
         return {}
+
+    # --- finding and connecting a TV
+
+    def find(self):
+        """Every LG TV that is on, with its id when it is in the list."""
+        known = {app.tv.ip: tv for tv, app in self.apps.items()}
+        found = self._links.find(list(known))
+        return {"found": [{"ip": ip, "tv": known.get(ip)} for ip in found]}
+
+    def _waiting(self):
+        return bool(self.pairing) and self.pairing["status"] == "waiting"
+
+    def pair(self, tv, ip, new=False):
+        """Starts connecting a TV; state() tells how it goes, because the person has to accept it on the TV first.
+        new: one more TV. Otherwise tv itself, at this address: again at its old one, or at a new one."""
+        ip = clean_ip(ip)
+        with self._listing:
+            if self._waiting():
+                raise ValueError("a TV is just being connected")
+            there = next((k for k, app in self.apps.items() if app.tv.ip == ip), None)
+            tv = there if new else self.id(tv)
+            if there not in (None, tv):
+                raise ValueError("another TV in the list has this address")
+            self.pairing = {"n": (self.pairing or {"n": 0})["n"] + 1, "status": "waiting", "tv": tv, "ip": ip}
+        threading.Thread(target=self._pair, args=(tv, ip), daemon=True).start()
+        return {"pairing": self.pairing}
+
+    def _pair(self, tv, ip):
+        app = self.apps.get(tv)
+        now = old = app.tv.ip if app else None
+        try:
+            if app:
+                app.tv.pause()
+            self._links.pair(ip, old)
+            if not app:
+                tv, added = self._links.add(ip)
+                with self._listing:
+                    self.apps = {**self.apps, tv: added}
+            elif ip != old:
+                self._links.move(tv, ip)
+                now = ip
+            result = {"status": "done", "tv": tv}
+        except Exception as e:
+            log.warning("connecting %s: %r", ip, e)
+            result = {"status": "failed", "error": getattr(e, "code", None), "text": str(e) or type(e).__name__}
+        if app:
+            app.tv.resume(now)
+        self.pairing = {**self.pairing, **result}
 
     def set_name(self, tv, name):
         if not isinstance(name, str) or len(name.strip()) > MAX_NAME:

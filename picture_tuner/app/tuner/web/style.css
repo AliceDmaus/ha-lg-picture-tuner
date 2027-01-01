@@ -29,7 +29,17 @@ h1 { flex: 1; min-width: 0; margin: 0; font-size: 26px; line-height: 1.2; letter
 .back { border: 0; background: none; color: var(--accent); padding: 8px 10px 8px 0; line-height: 0; }
 .column > p { margin: 0 4px 14px; color: var(--muted); font-size: 14px; }
 
+/* Connecting a TV. */
+.address { padding: 12px 0; border-top: 1px solid var(--line); }
+.address .line { margin-top: 8px; }
+.address input { flex: 1; }
+.row.found { flex-wrap: wrap; }
+.row.found .k { flex-basis: 110px; }
+.status { margin: 12px 0; }
+.status.bad { color: var(--bad); }
+
 /* The bar at the bottom. */
+nav[hidden] { display: none; }
 nav { position: fixed; inset: auto 0 0; z-index: 2; display: flex; justify-content: center; background: var(--card); border-top: 1px solid var(--line);
   padding: 6px max(6px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); }
 nav button { flex: 1; max-width: 140px; display: grid; justify-items: center; gap: 2px; border: 0; background: none; color: var(--muted); font-size: 12px; padding: 4px 0; }
@@ -98,6 +108,11 @@ select, input[type=text] { min-width: 0; padding: 9px; border-radius: 10px; bord
 .lock svg { width: 18px; height: 18px; }
 details { margin: 8px 0; }
 summary { padding: 6px 0; color: var(--accent); cursor: pointer; }
+
+button.row { width: 100%; border-width: 1px 0 0; background: none; text-align: left; }
+h2 + button.row { border-top: 0; }
+.profiles { margin: 8px 0 4px; }
+.profiles [aria-pressed=true] { border-color: var(--accent); background: var(--accent-bg); color: var(--accent); font-weight: 600; }
 
 /* One setting. */
 .set { padding: 12px 0; border-top: 1px solid var(--line); }

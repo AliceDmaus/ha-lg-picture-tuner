@@ -19,7 +19,6 @@ class TVTest(unittest.TestCase):
         self.assertEqual(s["picture"]["pictureMode"], "filmMaker")
         self.assertEqual(s["picture"]["truMotionMode"], "cinemaClear")
         self.assertEqual(s["now"]["input"], {"port": 3, "name": "Streaming Box"})
-        self.assertEqual(s["now"]["arcDevice"], "Sound Bar")
         self.assertEqual(self.tv.fake.connects, 1)
 
     def test_off_and_standby_are_offline(self):
@@ -199,7 +198,7 @@ class PureTest(unittest.TestCase):
         self.assertEqual(input_key(None), "unknown")
 
     def test_describe_without_inputs(self):
-        self.assertIsNone(describe("netflix", "tv_speaker", [])["input"])
+        self.assertIsNone(describe("netflix", [])["input"])
 
     def test_wake_needs_a_mac(self):
         with self.assertRaises(ValueError):

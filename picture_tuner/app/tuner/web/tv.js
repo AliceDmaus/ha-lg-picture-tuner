@@ -1,7 +1,8 @@
 // "TV": what is set once, and the small things every page shares about the TV itself.
-import { S, api, call, changing, chooseTv, page, say, show } from './core.js';
+import { S, api, call, changing, chooseTv, page, say } from './core.js';
 import { card, el, heading, note, row, select, segments, sureButton } from './dom.js';
 import { careCard } from './devices.js';
+import { addCard, addressRow, pairStatus } from './find.js';
 import { LANGS, T, lang, setLang, ui } from './lang/index.js';
 
 const LINKS = { manual: 'https://www.notice-facile.com/en/manual/1735884/lg+webos-tv', lists: 'https://github.com/chros73/bscpylgtv/tree/master/docs' };
@@ -46,14 +47,14 @@ function inputsCard() {
 function aboutCard() {
   const one = S.tvs.find(t => t.id === S.tv), name = textInput(one?.name || '', ui().name, 40, one?.label || '');
   name.onchange = () => call(name.closest('.row'), 'name', { name: name.value }, () => ui().named);
-  const remove = S.tvs.length > 1 && row(ui().removeTv, ui().removeHint, sureButton('remove ' + S.tv, ui().remove, ui().really, async b => {
+  const remove = row(ui().removeTv, ui().removeHint, sureButton('remove ' + S.tv, ui().remove, ui().really, async b => {
     let gone = false;
     await changing(b.closest('.row'), async () => { await api('remove', {}); gone = true; });
     if (gone) { await chooseTv(''); say(ui().tvRemoved); }
   }));
   return card(ui().about, S.model && row(ui().model, S.model.key && !S.model.sure ? ui().modelGuessed : ui().modelWhere, modelSelect()),
-    S.size > 0 && row(ui().size, '', el('span', { class: 'v' }, `${S.size}″`)), row(ui().name, '', name), remove,
-    el('div', { class: 'row' }, el('span', { class: 'k' }, ui().addTv, el('small', {}, ui().addTvText))));
+    S.size > 0 && row(ui().size, '', el('span', { class: 'v' }, `${S.size}″`)), row(ui().name, '', name),
+    one && addressRow(ui().movedHint, ui().change, one), pairStatus(S.tv), remove);
 }
 
 function appCard() {
@@ -64,4 +65,4 @@ function appCard() {
     note(ui().disclaimer));
 }
 
-export const tvView = () => [title(ui().tabTv), [careCard(), inputsCard()], [S.schema && S.tvs.length > 0 && aboutCard(), appCard()]];
+export const tvView = () => [title(ui().tabTv), [careCard(), inputsCard()], [S.schema && S.tvs.length > 0 && aboutCard(), addCard(), appCard()]];

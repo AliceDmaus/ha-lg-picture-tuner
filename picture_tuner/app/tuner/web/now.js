@@ -1,7 +1,9 @@
 // "Now": what is on, whether its picture is as advised, and what one needs every day.
-import { S, api, call, changing, currentDevice, differing, say, show, signalOf } from './core.js';
-import { button, card, el, fold, icon, mainButton, note, row, small, sureButton, unask } from './dom.js';
-import { SIGNALS, T, labelName, optionName, ui } from './lang/index.js';
+import { S, api, call, changing, currentDevice, differing, page, say, show, signalOf } from './core.js';
+import { chips } from './devices.js';
+import { button, card, el, fold, icon, mainButton, note, row, sureButton, unask } from './dom.js';
+import { unpairedCard } from './find.js';
+import { SIGNALS, labelName, optionName, ui } from './lang/index.js';
 import { pinned, setLock, setting } from './settings.js';
 import { modelSelect, title } from './tv.js';
 
@@ -72,13 +74,12 @@ function presetCall(target, body, text) {
 }
 
 function presetsCard() {
-  const signal = signalOf(S.values.pictureMode);
+  const signal = signalOf(S.values.pictureMode), fits = p => p.signals.includes(signal);
+  const load = p => button(p.name, e => presetCall(e.currentTarget.closest('.card'), { do: 'load', name: p.name }, ui().presetLoaded),
+    { disabled: !fits(p), 'aria-pressed': String(!!p.active), 'aria-label': `${ui().load}: ${p.name}`, focus: 'load ' + p.name });
   const rows = S.presets.map(p => {
-    const fits = p.signals.includes(signal);
-    const hint = [p.signals.map(s => SIGNALS[s]).join(', '), p.active ? ui().active : !fits && ui().notForSignal.replace('%', SIGNALS[signal])].filter(Boolean).join(' · ');
-    const r = row(p.name, hint, [
-      button(ui().load, () => presetCall(r, { do: 'load', name: p.name }, ui().presetLoaded), { disabled: !fits, 'aria-label': `${ui().load}: ${p.name}`, focus: 'load ' + p.name }),
-      sureButton('delete ' + p.name, ui().erase, ui().really, () => presetCall(r, { do: 'delete', name: p.name }, ui().presetDeleted))]);
+    const r = row(p.name, [p.signals.map(s => SIGNALS[s]).join(', '), !fits(p) && ui().notForSignal.replace('%', SIGNALS[signal])].filter(Boolean).join(' · '),
+      sureButton('delete ' + p.name, ui().erase, ui().really, () => presetCall(r, { do: 'delete', name: p.name }, ui().presetDeleted)));
     return r;
   });
   const name = el('input', { type: 'text', maxLength: 40, value: presetName, placeholder: ui().presetExample, autocomplete: 'off', enterKeyHint: 'done',
@@ -92,39 +93,25 @@ function presetsCard() {
   name.oninput = () => { presetName = name.value; unask(); };  // the question was about the other name
   name.onkeydown = e => { if (e.key === 'Enter') save.click(); };
   const line = el('div', { class: 'row' }, name, save);
-  return card(ui().presets, note(ui().presetsText), rows, line);
+  return card(ui().presets, S.presets.length > 0 && el('div', { class: 'chips profiles' }, S.presets.map(load)),
+    fold('presets', S.presets.length ? ui().managePresets : ui().firstPreset, false, note(ui().presetsText), line, rows));
 }
 
-function frameRow() {
-  const on = !S.frameInfo;
-  const r = row(ui().frameInfo, ui().frameHint, button(on ? ui().showOnTv : ui().hideOnTv, () => changing(r, async () => {
-    say(ui().working);
-    await api('action', { action: on ? 'frame_info' : 'frame_info_off' });
-    await new Promise(done => setTimeout(done, 700));  // the TV opens and closes it with a delay
-    await show();
-    say(on ? ui().frameSent : ui().frameGone);
-  }), { focus: 'frame info' }));
-  return r;
-}
-
-function detailsCard() {
-  const { now, values: v } = S, input = now?.input && S.inputs?.find(i => i.id === 'HDMI_' + now.input.port);
-  const out = now?.soundOutput && (T().soundOutputs[now.soundOutput] || now.soundOutput)
-    + (now.soundOutput === 'external_arc' && now.arcDevice ? ', ' + now.arcDevice : '');
-  const key = v.pictureMode && signalOf(v.pictureMode) === 'hdr' ? 'hdrDynamicToneMapping' : 'gamma';
-  const rows = [[labelName('colorGamut'), v.colorGamut && optionName('colorGamut', v.colorGamut)], [labelName(key), v[key] && optionName(key, v[key])],
-    [ui().pcMode, input && (input.icon === 'pc' ? ui().on : ui().off), ui().pcModeHint],
-    [labelName('soundMode'), v.soundMode && optionName('soundMode', v.soundMode)], [ui().soundTo, out]];
-  return card(ui().details, rows.filter(([, value]) => value).map(([k, value, hint]) => row(k, hint, el('span', { class: 'v' }, value))), now?.input && frameRow());
+/** What is open at the devices that are not on; each leads to its page. */
+function othersCard() {
+  const open = S.devices.filter(d => !d.current && d.kind && d.signals.some(s => s.mode || s.differs?.length));
+  return open.length > 0 && card(ui().alsoOpen, open.map(d => el('button', { type: 'button', class: 'row link', focus: 'open ' + d.id, onclick: () => page.go('devices', d.id) },
+    el('span', { class: 'k' }, d.label || d.id.replace('_', ' ')), chips(d, true), icon('next'))));
 }
 
 export function nowView() {
+  if (S.unpaired) return [title(ui().tabNow), [unpairedCard()], []];
   if (!S.online) {
     const waiting = S.online === undefined && !S.error;
     return [title(ui().tabNow), [el('section', { class: 'card hero' }, el('div', { class: 'in' }, el('p', { class: 'big' }, waiting ? ui().loading : ui().offTitle),
       !waiting && note(S.error ? ui().error + S.error : ui().offText)))], []];
   }
   const pins = pinned();
-  return [title(ui().tabNow), [S.error && card('', note(ui().partial + S.error)), hero(), roomCard(),
-    pins.length > 0 && card(ui().pinned, pins.map(k => setting(k, 'now')))], [S.values.pictureMode && presetsCard(), detailsCard()]];
+  return [title(ui().tabNow), [S.error && card('', note(ui().partial + S.error)), hero()], [roomCard(),
+    pins.length > 0 && card(ui().pinned, pins.map(k => setting(k, 'now'))), S.values.pictureMode && presetsCard(), othersCard()]];
 }

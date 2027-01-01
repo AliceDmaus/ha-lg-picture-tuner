@@ -3,7 +3,7 @@ decides per TV by a mark next to the key; without it these TVs would get the sig
 from pathlib import Path
 
 from tuner import config
-from tuner.tv import _unsigned_mark
+from tuner.tv import unsigned_mark
 
 DATA = config.data_dir()
 DONE, KEYS = DATA / "keys-marked", DATA / "keys.sqlite"
@@ -14,7 +14,7 @@ def mark():
     with SqliteDict(str(KEYS), "unnamed") as db:  # the table bscpylgtv uses
         ips = [k for k in db.keys() if " " not in k]
         for ip in ips:
-            db[_unsigned_mark(ip)] = True
+            db[unsigned_mark(ip)] = True
         db.commit()
     return len(ips)
 

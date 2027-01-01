@@ -27,7 +27,7 @@ class HomeCase(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
         for ip in self.TVS:
-            config.save_tv(ip)
+            config.add_tv(ip)
         self.home = self.start()
         self.app, self.client = self.home.app("tv1"), next(iter(self.clients.values()))
 

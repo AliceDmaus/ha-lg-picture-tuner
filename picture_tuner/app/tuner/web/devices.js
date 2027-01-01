@@ -1,5 +1,5 @@
 // "Devices": what is connected to each input, whether its picture fits, and a page of its own for each.
-import { S, call, latest, page } from './core.js';
+import { S, api, call, changing, latest, page, say, show } from './core.js';
 import { button, card, el, heading, icon, list, mainButton, note, row, segments, select, small, toggle } from './dom.js';
 import { SIGNALS, T, deviceName, extraName, extraText, extraValue, labelName, optionName, ui } from './lang/index.js';
 import { DRIVERS, notesFor, stepsFor } from './steps.js';
@@ -13,7 +13,9 @@ function chip(s) {
     : n ? [n === 1 ? ui().open : ui().openMany, 'todo'] : [ui().fits, 'ok'];
   return el('span', { class: 'chip ' + kind }, text.replace('%', SIGNALS[s.signal]).replace('#', n));
 }
-const chips = d => el('span', { class: 'chips' }, d.kind ? d.signals.map(chip) : el('span', { class: 'chip' }, ui().noDevice));
+/** open: only the signals where something differs. */
+export const chips = (d, open) => el('span', { class: 'chips' }, d.kind ? d.signals.filter(s => !open || s.mode || s.differs?.length).map(chip)
+  : el('span', { class: 'chip' }, ui().noDevice));
 
 export function devicesView() {
   return [title(ui().tabDevices), [S.devices.length ? S.devices.map(d => el('button', { type: 'button', class: 'card device', focus: 'device ' + d.id,
@@ -21,6 +23,19 @@ export function devicesView() {
   el('span', { class: 'line' }, el('span', { class: 'k' }, el('b', {}, d.label || port(d)),
     small([port(d), d.kind && deviceName(d.kind) !== d.label && deviceName(d.kind), d.current && ui().now].filter(Boolean).join(', '))), icon('next')), chips(d)))
     : card('', note(S.online === undefined ? ui().loading : ui().noDevicesYet))], []];
+}
+
+/** LG's own display of frame rate, VRR and resolution: the TV does not tell them to this page. */
+function frameRow() {
+  const on = !S.frameInfo;
+  const r = row(ui().frameInfo, ui().frameHint, button(on ? ui().showOnTv : ui().hideOnTv, () => changing(r, async () => {
+    say(ui().working);
+    await api('action', { action: on ? 'frame_info' : 'frame_info_off' });
+    await new Promise(done => setTimeout(done, 700));  // the TV opens and closes it with a delay
+    await show();
+    say(on ? ui().frameSent : ui().frameGone);
+  }), { focus: 'frame info' }));
+  return r;
 }
 
 function setupCard(d) {
@@ -32,7 +47,7 @@ function setupCard(d) {
     d.style && row(ui().style, ui().styleHint, select(ui().style, { film: ui().film, game: ui().game }, d.style, (style, s) => save({ style }, s), { disabled })),
     d.style && now !== undefined && row(ui().pass444, d.kind === 'pc' ? ui().pass444Pc : ui().pass444Film, toggle(ui().pass444, now, (on, b) =>
       call(b.closest('.row'), 'pass444', { id: d.id, on }, () => `${ui().done}${ui().pass444} = ${on ? ui().on : ui().off}`, () => ui().pass444))),
-    !d.kind && note(ui().noDeviceText));
+    d.current && frameRow(), !d.kind && note(ui().noDeviceText));
 }
 
 function differsCard(d) {

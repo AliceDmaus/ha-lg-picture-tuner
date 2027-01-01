@@ -1,25 +1,26 @@
-"""The app's own settings in Home Assistant. An app may read and change them without extra rights."""
+"""What Home Assistant's Supervisor tells this app."""
+import ipaddress
 import json
+import logging
 import os
 import urllib.request
 
-URL = "http://supervisor/addons/self/"
+log = logging.getLogger("tuner")
+
+URL = "http://supervisor/network/info"
 
 
-def _call(path, body=None):
-    request = urllib.request.Request(URL + path, json.dumps(body).encode() if body else None, {
-        "Authorization": "Bearer " + os.environ["SUPERVISOR_TOKEN"], "Content-Type": "application/json"})
-    with urllib.request.urlopen(request, timeout=10) as reply:
-        return json.load(reply).get("data") or {}
-
-
-def forget_address(ip):
-    """Empties the TV address in the app's settings if it is this one: the next start would add the TV again."""
-    if not os.environ.get("SUPERVISOR_TOKEN"):
-        return  # not in Home Assistant
+def addresses():
+    """Home Assistant's own addresses in the home network; this container only sees Docker's. [] when it is not told."""
+    token = os.environ.get("SUPERVISOR_TOKEN")
+    if not token:
+        return []
     try:
-        options = _call("info").get("options") or {}
-        if (options.get("tv_ip") or "").strip() == ip:
-            _call("options", {"options": {**options, "tv_ip": ""}})
-    except (OSError, ValueError) as e:
-        raise RuntimeError(f"Home Assistant did not empty the TV address in the app's settings: {e}") from None
+        request = urllib.request.Request(URL, headers={"Authorization": "Bearer " + token})
+        with urllib.request.urlopen(request, timeout=10) as reply:
+            interfaces = json.load(reply)["data"]["interfaces"]
+        all = [ipaddress.ip_interface(a).ip for i in interfaces for a in (i.get("ipv4") or {}).get("address") or []]
+        return [str(ip) for ip in all if ip.is_private and not ip.is_loopback and not ip.is_link_local]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+        log.warning("Home Assistant did not tell its network: %r", e)
+        return []

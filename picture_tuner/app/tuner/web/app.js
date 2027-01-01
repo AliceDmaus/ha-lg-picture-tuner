@@ -2,6 +2,7 @@
 import { S, differing, isChanging, isSending, page, show } from './core.js';
 import { deviceView, devicesView } from './devices.js';
 import { el, icon, unask } from './dom.js';
+import { pairingNews, welcomeView } from './find.js';
 import { ui } from './lang/index.js';
 import { nowView } from './now.js';
 import { pictureView } from './picture.js';
@@ -45,22 +46,25 @@ page.draw = force => {
   if (!force && inUse()) { waiting = setTimeout(page.draw, 300); return; }
   if (force) unask();
   const [tab, sub] = route(), focus = document.activeElement?.dataset?.focus;
-  const [head, left, right] = tab === 'devices' && sub ? deviceView(sub) : TABS[tab]();
+  const none = S.online === false && !S.tvs.length;
+  const [head, left, right] = none ? welcomeView() : tab === 'devices' && sub ? deviceView(sub) : TABS[tab]();
   const one = S.tvs.find(t => t.id === S.tv);
   document.title = one && (one.name || S.tvs.length > 1) ? one.label : ui().title;
   const column = parts => { const kids = parts.flat().filter(Boolean); return kids.length > 0 && el('div', { class: 'column' }, kids); };
   $('#view').replaceChildren(head, el('div', { class: 'columns' }, column(left), column(right)));
   const todo = S.now?.signal !== false && (differing().length > 0 || S.advice?.mode);
+  $('#nav').hidden = none;
   $('#nav').ariaLabel = ui().areas;
   $('#nav').replaceChildren(...Object.keys(TABS).map(k => el('button', { type: 'button', focus: 'tab ' + k, 'aria-current': k === tab ? 'page' : undefined, onclick: () => page.go(k) },
     el('span', { class: 'pill' }, icon(k), k === 'now' && todo && el('i', { class: 'dot' })), ui()[NAMES[k]])));
   if (focus) document.querySelector(`[data-focus="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
 };
 
-// --- A word about what just happened. An error stays until it is tapped or something else is said.
+// --- A word about what just happened; '' takes it away. An error stays until it is tapped or something else is said.
 let hide;
 page.say = (text, bad = false) => {
   clearTimeout(hide);
+  if (!text) return $('#toast').replaceChildren();
   const t = el('button', { type: 'button', class: bad ? 'bad' : '', onclick: () => t.remove() }, text);
   $('#toast').setAttribute('role', bad ? 'alert' : 'status');
   $('#toast').replaceChildren(t);
@@ -74,6 +78,7 @@ async function read() {
   reading = true;
   try {
     await show();
+    await pairingNews();
     if (lost) { lost = false; $('#toast').replaceChildren(); }
   } catch (e) {
     if (S.online === undefined) { S.error = e.message; page.draw(); }
@@ -84,7 +89,7 @@ async function read() {
 let next;
 page.follow = () => {
   clearTimeout(next);
-  next = setTimeout(live, (S.online || S.online === undefined ? LIVE_SECONDS : OFF_SECONDS) * 1000);
+  next = setTimeout(live, (S.online || S.online === undefined || S.pairing?.status === 'waiting' ? LIVE_SECONDS : OFF_SECONDS) * 1000);
 };
 async function live() {
   if (document.visibilityState === 'visible' && !isChanging() && !holding()) await read();
