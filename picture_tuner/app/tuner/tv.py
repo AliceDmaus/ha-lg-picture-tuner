@@ -3,9 +3,9 @@ import asyncio
 import logging
 import socket
 import threading
+import time
 
 from . import schema
-from .config import COMMAND
 
 log = logging.getLogger("tuner")
 
@@ -15,6 +15,7 @@ REACH_TIMEOUT = 1.5    # a TV that is off never answers; do not wait for it long
 REQUEST_TIMEOUT = 6
 CONNECT_TIMEOUT = 8
 IDLE_SECONDS = 60
+REFUSED_SECONDS = 600   # how long a refused setting is not asked for; some depend on what is on
 PASS_444 = "444BypassHDMI"
 FRAME_INFO_PRESSES = 7
 FRAME_INFO_APP = "com.webos.app.tvhotkey"
@@ -29,6 +30,16 @@ class Offline(Exception):
 
 class NotPaired(Exception):
     pass
+
+
+NOT_PAIRED = ("the TV does not allow this app to control it. Turn the TV on, restart the app in Home Assistant and accept "
+              "the request on the TV")
+
+
+def key_refused(error):
+    """Whether the TV no longer knows the key, after a reset for example. The library connects all the same, and then the
+    TV refuses every command: "401 insufficient permissions (not registered)"."""
+    return type(error).__name__ == "PyLGTVCmdError" and "not registered" in str(error)
 
 
 def closed_by_tv(error):
@@ -104,8 +115,8 @@ class TV:
         self._make_client, self._reachable, self._wake = make_client, reachable, wake
         self._client = None
         self._idle = None
-        self._no_444 = False
-        self._keys = None  # picture keys this model knows, once one was refused
+        self._no_444 = 0  # until when not to ask for it
+        self._keys, self._keys_until = None, 0  # picture keys the TV took, once it had refused one
         self._loop = asyncio.new_event_loop()
         self._thread = threading.Thread(target=self._loop.run_forever, daemon=True)
         self._thread.start()
@@ -136,7 +147,7 @@ class TV:
             if self._client is None:
                 self._client = await self._make_client(self.ip, self.key_file)
             if not self._client.is_registered():
-                raise NotPaired("the TV has not approved this server yet; run: " + COMMAND + " setup")
+                raise NotPaired(NOT_PAIRED)
             try:
                 await asyncio.wait_for(self._client.connect(), CONNECT_TIMEOUT)
             except (OSError, asyncio.TimeoutError) as e:
@@ -155,7 +166,10 @@ class TV:
             self._idle.cancel()
         self._idle = self._loop.call_later(IDLE_SECONDS, lambda: self._loop.create_task(self._drop()))
 
-    async def _drop(self):
+    async def _drop(self, failed=None):
+        """failed: only if it is still this connection; another request may have opened a new one already."""
+        if failed and failed is not self._client:
+            return
         client, self._client = self._client, None
         if self._idle:
             self._idle.cancel()
@@ -175,9 +189,12 @@ class TV:
             except (OSError, asyncio.TimeoutError, asyncio.CancelledError):
                 pass
             except Exception as e:
+                if key_refused(e):
+                    await self._drop(client)
+                    raise NotPaired(NOT_PAIRED) from None
                 if not closed_by_tv(e) and client.is_connected():
                     raise
-            await self._drop()
+            await self._drop(client)
             if last:
                 raise Offline("the TV stopped answering")
 
@@ -189,6 +206,8 @@ class TV:
         return {**picture, **motion}
 
     async def _plain_picture(self, client):
+        if self._keys and time.monotonic() > self._keys_until:
+            self._keys = None
         keys = self._keys or [k for k in (*schema.PICTURE, "pictureMode") if k != "truMotionMode"]
         try:
             return await client.get_picture_settings(keys)
@@ -196,10 +215,13 @@ class TV:
             if type(e).__name__ != "PyLGTVCmdError" or self._keys:
                 raise
         found = await asyncio.gather(*(client.get_picture_settings([k]) for k in keys), return_exceptions=True)
+        for r in found:  # only a refusal says that the setting is missing
+            if isinstance(r, BaseException) and type(r).__name__ != "PyLGTVCmdError":
+                raise r
         values = {k: v for r in found if isinstance(r, dict) for k, v in r.items()}
         if "pictureMode" not in values:
             raise next(r for r in found if isinstance(r, BaseException))
-        self._keys = list(values)
+        self._keys, self._keys_until = list(values), time.monotonic() + REFUSED_SECONDS
         return values
 
     async def _motion(self, client):
@@ -294,14 +316,14 @@ class TV:
 
     async def _pass444(self, client):
         """{"HDMI_1": True, ...}: 4:4:4 Pass Through of each input; {} on a model that does not tell."""
-        if self._no_444:
+        if time.monotonic() < self._no_444:
             return {}
         try:
             res = await client.request(GET_SETTINGS, {"category": "other", "keys": [PASS_444 + n for n in "1234"]})
         except Exception as e:
             if type(e).__name__ != "PyLGTVCmdError":
                 raise
-            self._no_444 = True
+            self._no_444 = time.monotonic() + REFUSED_SECONDS
             return {}
         return {"HDMI_" + k[-1]: v == "on" for k, v in res["settings"].items()}
 

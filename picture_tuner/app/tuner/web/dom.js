@@ -66,22 +66,28 @@ export function fold(id, summary, open, ...kids) {
   return d;
 }
 
-let asking = '', timer;  // the button that waits for its second tap
+let asking = '', timer, calm;  // the button that waits for its second tap, and how to give it its own text back
+/** Takes the question back: the time is up, or what it was about has changed. */
+export function unask() {
+  if (!asking) return;
+  clearTimeout(timer);
+  asking = '';
+  calm();
+}
 /** A button that asks once more in its own text; without a second tap it goes back. needed: whether to ask at all. */
 export function sureButton(id, text, question, work, needed = () => true) {
   const b = button(asking === id ? question : text, () => {
-    if (needed() && asking !== id) {
+    if (asking !== id && needed()) {
+      unask();
       asking = id; b.textContent = question;
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        if (asking !== id) return;
-        asking = '';
+      calm = () => {
         const now = document.querySelector(`[data-focus="${CSS.escape(id)}"]`);  // it may have been drawn anew
         if (now) now.textContent = text;
-      }, 5000);
+      };
+      timer = setTimeout(unask, 5000);
       return;
     }
-    asking = '';
+    unask();
     return work(b);
   }, { focus: id });
   return b;

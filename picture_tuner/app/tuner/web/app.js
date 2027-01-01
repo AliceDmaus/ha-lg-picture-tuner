@@ -1,7 +1,7 @@
 // Puts the pages together: which one is shown, when it is drawn anew, and that it follows the TV.
-import { S, differing, isChanging, page, show } from './core.js';
+import { S, differing, isChanging, isSending, page, show } from './core.js';
 import { deviceView, devicesView } from './devices.js';
-import { el, icon } from './dom.js';
+import { el, icon, unask } from './dom.js';
 import { ui } from './lang/index.js';
 import { nowView } from './now.js';
 import { pictureView } from './picture.js';
@@ -23,18 +23,27 @@ page.back = () => history.state?.sub ? history.back() : page.go('devices');
 addEventListener('popstate', () => { page.draw(true); scrollTo(0, 0); });
 
 // --- While the person holds a slider, has a list open or types, the page must not be drawn anew.
-let holding = false, listOpen = 0;
-addEventListener('pointerdown', e => { holding = true; if (e.target.tagName === 'SELECT') listOpen = Date.now(); }, true);
-for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => { holding = false; }, true);
+// The end of holding can get lost (a menu, a drag, another window), so it also ends by itself.
+const HOLD_MS = 15000;
+let held = 0, listOpen = 0;
+const holding = () => Date.now() - held < HOLD_MS;
+addEventListener('pointerdown', e => {
+  if (e.target.tagName === 'SELECT') listOpen = Date.now();
+  else if (e.isPrimary && e.button === 0 && e.target.closest?.('button, input, summary, a')) held = Date.now();
+}, true);
+addEventListener('pointermove', e => { if (held) held = e.buttons ? Date.now() : 0; }, true);
+for (const e of ['pointerup', 'pointercancel', 'contextmenu', 'dragend', 'change']) addEventListener(e, () => { held = 0; }, true);
+addEventListener('blur', e => { if (e.target === window) held = 0; });
 addEventListener('keydown', e => { if (e.target.tagName === 'SELECT') listOpen = Date.now(); }, true);
 for (const e of ['change', 'focusout']) addEventListener(e, () => { listOpen = 0; }, true);
-const inUse = () => holding || document.activeElement?.type === 'text' || document.activeElement?.tagName === 'SELECT' && Date.now() - listOpen < 15000;
+const inUse = () => holding() || isSending() || document.activeElement?.type === 'text' || document.activeElement?.tagName === 'SELECT' && Date.now() - listOpen < 15000;
 
 let waiting;
 /** force: the person asked for another page, so what is being typed or held does not matter. */
 page.draw = force => {
   clearTimeout(waiting);
   if (!force && inUse()) { waiting = setTimeout(page.draw, 300); return; }
+  if (force) unask();
   const [tab, sub] = route(), focus = document.activeElement?.dataset?.focus;
   const [head, left, right] = tab === 'devices' && sub ? deviceView(sub) : TABS[tab]();
   const one = S.tvs.find(t => t.id === S.tv);
@@ -72,9 +81,14 @@ async function read() {
     lost = true;
   } finally { reading = false; }
 }
+let next;
+page.follow = () => {
+  clearTimeout(next);
+  next = setTimeout(live, (S.online || S.online === undefined ? LIVE_SECONDS : OFF_SECONDS) * 1000);
+};
 async function live() {
-  if (document.visibilityState === 'visible' && !isChanging() && !holding) await read();
-  setTimeout(live, (S.online || S.online === undefined ? LIVE_SECONDS : OFF_SECONDS) * 1000);
+  if (document.visibilityState === 'visible' && !isChanging() && !holding()) await read();
+  page.follow();
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !isChanging()) read(); });
 

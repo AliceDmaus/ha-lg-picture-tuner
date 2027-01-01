@@ -7,6 +7,10 @@
 - **Each device has a page of its own** with its steps, LG's game menu and, for a PC, the exact menus of the NVIDIA, AMD and Intel drivers. Devices and steps can be read while the TV is off, too.
 - A tap on a setting's name explains it, sets the advised value, pins it or locks it. Contrast, color, tint and sharpness are explained now as well.
 - "No signal" is shown when the device is off, instead of comparing a picture mode that is not its own.
+- Moving a slider quickly no longer makes it jump back: values are sent one after the other, and the newest one counts.
+- After a reset of the TV, or when its permission for the app was deleted, a restart of the app asks the TV again.
+- An input with an icon the page does not know can be renamed.
+- Steps for PC and consoles: when the TV does not tell its size, the peak brightness says which sizes it is for.
 - The app stands on its own now: it no longer downloads the original project while it is built. Your pairing, profiles, locks and sent values stay.
 
 ## 2027.1.1.3

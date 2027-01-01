@@ -65,6 +65,47 @@ class TVTest(unittest.TestCase):
         self.assertNotIn("truMotionMode", picture)
         self.assertEqual(picture["contrast"], "85")
 
+    def test_a_refused_setting_is_asked_for_again_later(self):
+        self.tv.fake.refused = {"peakBrightness", "444BypassHDMI1"}
+        s = self.tv.state()
+        self.assertNotIn("peakBrightness", s["picture"])
+        self.assertEqual(s["pass444"], {})
+        self.tv.fake.refused = set()
+        self.assertNotIn("peakBrightness", self.tv.state()["picture"])
+        self.tv._keys_until = self.tv._no_444 = 0
+        s = self.tv.state()
+        self.assertIn("peakBrightness", s["picture"])
+        self.assertEqual(len(s["pass444"]), 4)
+
+    def test_another_error_does_not_make_a_setting_missing(self):
+        real = self.tv.fake.get_picture_settings
+
+        async def read(keys):
+            if len(keys) > 1:
+                raise PyLGTVCmdError("Some keys are not allowed")
+            if keys == ["contrast"]:
+                raise ValueError("garbled")
+            return await real(keys)
+        self.tv.fake.get_picture_settings = read
+        with self.assertRaises(ValueError):
+            self.tv.picture()
+        self.tv.fake.get_picture_settings = real
+        self.assertIn("contrast", self.tv.picture())
+
+    def test_a_failed_request_leaves_the_new_connection_alone(self):
+        self.tv.state()
+        old = FakeClient()
+        self.tv.run(self.tv._drop(old))
+        self.assertTrue(self.tv.fake.connected)
+        self.tv.run(self.tv._drop(self.tv.fake))
+        self.assertFalse(self.tv.fake.connected)
+
+    def test_a_tv_that_forgot_the_key(self):
+        async def forgotten(): raise PyLGTVCmdError("401 insufficient permissions (not registered)")
+        self.tv.fake.get_power_state = forgotten
+        with self.assertRaises(NotPaired):
+            self.tv.state()
+
     def test_not_paired(self):
         self.tv.fake.paired = False
         with self.assertRaises(NotPaired):

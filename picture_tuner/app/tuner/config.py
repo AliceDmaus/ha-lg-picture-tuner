@@ -88,6 +88,10 @@ def load():
     return {"port": port, "tvs": tvs}
 
 
+def has_tv(ip):
+    return any(tv.get("ip") == ip for tv in _read()["tvs"])
+
+
 def save_tv(ip, mac=None, name=None):
     """Adds a TV, or updates the one with this MAC or address: a TV that moved to a new address stays the same TV.
     Returns (path, whether it is new)."""

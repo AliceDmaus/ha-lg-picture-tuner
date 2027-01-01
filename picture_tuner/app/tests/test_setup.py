@@ -7,7 +7,7 @@ import unittest
 from unittest import mock
 
 from tuner import config, setup
-from tuner.fake_tv import FakeClient, TryAgainLater, fake_tv
+from tuner.fake_tv import FakeClient, PyLGTVCmdError, TryAgainLater, fake_tv
 from tuner.tv import real_client
 
 
@@ -38,7 +38,7 @@ class SetupTest(unittest.TestCase):
             self.client.busy = 2
             self.assertEqual(self.go()[0], 0)
             self.client.busy = 99
-            code, text = self.go()
+            code, text = self.go("192.0.2.8")
         self.assertEqual(code, 2)
         self.assertIn("standby or busy", text)
 
@@ -99,6 +99,33 @@ class SetupTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("ACCEPT", text)
         self.assertEqual(config.load()["tvs"][0]["mac"], "aa:bb:cc:00:11:22")
+
+    def test_a_tv_that_forgot_the_key_is_asked_again(self):
+        self.go()
+        asked, real = [], self.client.get_power_state
+        self.client.client_key = "old"
+        self.client.is_registered = lambda: self.client.client_key is not None
+
+        async def power():
+            if self.client.client_key == "old":
+                raise PyLGTVCmdError("401 insufficient permissions (not registered)")
+            return await real()
+
+        async def connect():
+            asked.append(self.client.client_key)
+            self.client.client_key = self.client.client_key or "new"
+        self.client.get_power_state, self.client.connect = power, connect
+        code, text = self.go()
+        self.assertEqual((code, asked, self.client.client_key), (0, ["old", None], "new"))
+        self.assertIn("ACCEPT", text)
+
+    def test_a_known_tv_in_standby_does_not_keep_the_page_waiting(self):
+        self.go()
+        self.client.busy = 99
+        connects = self.client.connects
+        self.assertEqual(self.go()[0], 2)
+        self.assertEqual(self.client.connects, connects + 1)
+        self.assertEqual(len(config.load()["tvs"]), 1)
 
     def test_none_and_several(self):
         self.assertEqual(self.go(found=())[0], 2)

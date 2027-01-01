@@ -1,6 +1,6 @@
 // "Now": what is on, whether its picture is as advised, and what one needs every day.
 import { S, api, call, changing, currentDevice, differing, say, show, signalOf } from './core.js';
-import { button, card, el, fold, icon, mainButton, note, row, small, sureButton } from './dom.js';
+import { button, card, el, fold, icon, mainButton, note, row, small, sureButton, unask } from './dom.js';
 import { SIGNALS, T, labelName, optionName, ui } from './lang/index.js';
 import { pinned, setLock, setting } from './settings.js';
 import { modelSelect, title } from './tv.js';
@@ -84,12 +84,12 @@ function presetsCard() {
   const name = el('input', { type: 'text', maxLength: 40, value: presetName, placeholder: ui().presetExample, autocomplete: 'off', enterKeyHint: 'done',
     'aria-label': ui().presetName, focus: 'preset name' });
   const taken = () => S.presets.some(p => p.name === cleanName() && p.signals.includes(signal));
-  const save = sureButton('preset save', ui().save, ui().overwrite, () => {
+  const save = sureButton('preset save ' + signal, ui().save, ui().overwrite, () => {
     if (!cleanName()) return name.focus();
     name.blur();
     return presetCall(line, { do: 'save', name: cleanName(), replace: taken() }, ui().presetSaved);
   }, taken);
-  name.oninput = () => { presetName = name.value; };
+  name.oninput = () => { presetName = name.value; unask(); };  // the question was about the other name
   name.onkeydown = e => { if (e.key === 'Enter') save.click(); };
   const line = el('div', { class: 'row' }, name, save);
   return card(ui().presets, note(ui().presetsText), rows, line);

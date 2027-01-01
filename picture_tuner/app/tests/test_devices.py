@@ -106,6 +106,14 @@ class DevicesTest(HomeCase):
             with self.refused(bad):
                 self.app.set_input(*bad)
 
+    def test_rename_an_input_with_an_icon_or_name_of_its_own(self):
+        self.client.inputs[1].update(icon="http://tv/soundbar.png", label="")
+        self.assertEqual(self.app.set_input("HDMI_2", "soundbar", "Bar"), {"refused": []})
+        self.client.inputs[1].update(label="")
+        self.assertEqual(self.app.set_input("HDMI_2", "pc", ""), {"refused": []})
+        with self.refused("the icon of another input"):
+            self.app.set_input("HDMI_1", "soundbar", "x")
+
 
 class SeenTest(HomeCase):
     def test_times(self):

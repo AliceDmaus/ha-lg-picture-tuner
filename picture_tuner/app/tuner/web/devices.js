@@ -1,5 +1,5 @@
 // "Devices": what is connected to each input, whether its picture fits, and a page of its own for each.
-import { S, call, page } from './core.js';
+import { S, call, latest, page } from './core.js';
 import { button, card, el, heading, icon, list, mainButton, note, row, segments, select, small, toggle } from './dom.js';
 import { SIGNALS, T, deviceName, extraName, extraText, extraValue, labelName, optionName, ui } from './lang/index.js';
 import { DRIVERS, notesFor, stepsFor } from './steps.js';
@@ -47,6 +47,8 @@ function differsCard(d) {
 
 const sendExtras = (target, values) => call(target, 'extra', { values }, () => ui().sent + extraText(values));
 
+const sendExtra = (target, key, value) => latest('extra ' + key, value, newest => sendExtras(target, { [key]: newest }));
+
 /** A setting the TV does not tell: what was sent last, or a dash. */
 export function extraSetting(key, spec, advised, hint) {
   const last = S.extras.sent[key], known = last !== undefined, name = extraName(key), box = el('div', { class: 'set' });
@@ -55,11 +57,11 @@ export function extraSetting(key, spec, advised, hint) {
   if (spec[0] === 'enum') {
     control = el('select', { 'aria-label': name, focus: 'extra ' + key }, !known && el('option', { value: '', disabled: true, selected: true }, '–'),
       spec[1].map(o => el('option', { value: o, selected: o === last }, extraValue(key, o))));
-    control.onchange = () => sendExtras(box, { [key]: control.value });
+    control.onchange = () => sendExtra(box, key, control.value);
   } else {
     control = el('input', { type: 'range', min: spec[1], max: spec[2], value: known ? last : advised, class: known ? '' : 'unknown', 'aria-label': name, focus: 'extra ' + key });
     control.oninput = () => { value.textContent = control.value; control.className = ''; };
-    control.onchange = () => sendExtras(box, { [key]: +control.value });
+    control.onchange = () => sendExtra(box, key, +control.value);
   }
   box.append(el('div', { class: 'name' }, el('span', {}, name), value), control,
     small(`${ui().sentLast}${known ? extraValue(key, last) : '–'} · ${ui().advised}${extraValue(key, advised)}`), small(hint) || '');

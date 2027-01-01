@@ -11,8 +11,8 @@ export const S = {
 const TV_KEY = 'tv-chosen';
 try { S.tv = localStorage.getItem(TV_KEY) || ''; } catch { /* storage may be blocked */ }
 
-/** Set by app.js: how to draw the page and how to tell something. */
-export const page = { draw() {}, say() {} };
+/** Set by app.js: how to draw the page, how to tell something, and how to start following the TV anew. */
+export const page = { draw() {}, say() {}, follow() {} };
 export const say = (text, bad) => page.say(text, bad);
 
 export async function api(path, body) {
@@ -27,6 +27,8 @@ export async function api(path, body) {
 let changes = 0;     // running now
 let epoch = 0;       // grows with every change, so that a reading started before one is known to be old
 let lastState = '';
+const newest = new Map();  // what the person wants last of each setting that is being sent
+export const isSending = () => newest.size > 0;
 export const isChanging = () => changes > 0;
 
 /** Runs a change of the TV. While one runs, readings of the old state are not shown. */
@@ -41,6 +43,21 @@ export async function changing(target, work) {
     target?.classList.remove('busy');
     document.body.classList.toggle('working', changes > 0);
     page.draw();  // after a failure too: then it shows what the TV still has
+  }
+}
+
+/** For a control that can be moved again while its last value is still on its way: one value at a time, and then only the
+ * newest, so that an older one never arrives last. */
+export async function latest(key, value, send) {
+  const tv = S.tv, id = tv + ' ' + key, running = newest.has(id);
+  newest.set(id, value);
+  if (running) return;
+  try {
+    let sent;
+    do { sent = newest.get(id); await send(sent); } while (S.tv === tv && newest.get(id) !== sent);
+  } finally {
+    newest.delete(id);
+    page.draw();
   }
 }
 
@@ -80,10 +97,14 @@ export function call(target, path, body, text, name) {
   });
 }
 
-export function change(key, value, target) {
+export const change = (key, value, target) => latest('set ' + key, value, newest => set(key, newest, target));
+
+function set(key, value, target) {
+  const tv = S.tv;
   return changing(target, async () => {
     say(ui().changing);
     const { refused } = await api('set', { key, value });
+    if (S.tv !== tv) return;  // the person went on to another TV meanwhile
     if (refused?.length || key === 'pictureMode') {  // each mode has its own values; and show what the TV has instead
       await showNow();
     } else {
@@ -101,7 +122,7 @@ export function chooseTv(id) {
   lastState = '';
   Object.assign(S, { online: undefined, values: undefined, error: undefined, devices: [], inputs: undefined, extras: undefined, now: undefined });
   page.draw(true);
-  return show().catch(e => say(ui().error + e.message, true));
+  return show().catch(e => say(ui().error + e.message, true)).finally(() => page.follow());
 }
 
 /** "sdr", "hdr" or "dolby", read from the picture mode: the TV has separate modes for each and switches by the signal. */

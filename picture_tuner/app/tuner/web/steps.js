@@ -4,11 +4,11 @@ import { pick } from './lang/index.js';
 
 const PS5_CLICKS = { 800: 14, 1000: 16, 1500: 18, 2500: 22 };
 
-/** The HDR peak of this TV: [[text for the size or '', nits]]; several when the TV does not tell its size. */
+/** The HDR peak of this TV: [[text for the size or '', nits]]; with the sizes it is for when the TV does not tell its own. */
 function peaks() {
   const all = S.schema?.models.find(m => m.key === S.model?.key)?.peak || [];
   const own = S.size ? all.filter(([from, to]) => S.size >= from && S.size <= to) : all;
-  return own.map(([from, to, nits]) => [S.size || own.length < 2 ? '' : from === to ? ` (${from}″)` : ` (${from}–${to}″)`, nits]);
+  return own.map(([from, to, nits]) => [S.size ? '' : from === to ? ` (${from}″)` : ` (${from}–${to}″)`, nits]);
 }
 
 /** "1500 nits" for this TV; without a known peak the guide's rule by eye. */

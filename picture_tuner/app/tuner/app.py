@@ -263,14 +263,20 @@ class App:
 
     def set_input(self, id, icon, label):
         """Changes the icon and name of an HDMI input. The icon \"pc\" is the TV's PC mode."""
-        if icon not in INPUT_ICONS:
-            raise ValueError("unknown icon")
-        if not isinstance(label, str) or not 0 < len(label.strip()) <= 30:
-            raise ValueError("a name is text of 1 to 30 characters")
-        want = {"id": id, "label": label.strip(), "icon": icon}
+        if not isinstance(icon, str) or not isinstance(label, str):
+            raise ValueError("icon and name are text")
         with self._changing:
-            if id not in [i["id"] for i in self.tv.inputs()]:
+            now = next((i for i in self.tv.inputs() if i["id"] == id), None)
+            if not now:
                 raise ValueError("unknown input")
+            # What the input has already is fine, even when it is not one of ours: only the other one is to change.
+            if icon not in (*INPUT_ICONS, now["icon"]):
+                raise ValueError("unknown icon")
+            if label != now["label"]:
+                label = label.strip()
+                if not 0 < len(label) <= 30:
+                    raise ValueError("a name is text of 1 to 30 characters")
+            want = {"id": id, "label": label, "icon": icon}
             self.tv.set_input(id, icon, want["label"])
             done = lambda inputs: any(want.items() <= i.items() for i in inputs)
             now = self._wait(done, self.tv.inputs)

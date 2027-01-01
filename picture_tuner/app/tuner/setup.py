@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 from . import config
-from .tv import TV, TV_PORT, NotPaired, Offline, closed_by_tv, connect_new, port_open, real_client
+from .tv import TV, TV_PORT, NotPaired, Offline, closed_by_tv, connect_new, key_refused, port_open, real_client
 
 SEARCH = "\r\n".join(["M-SEARCH * HTTP/1.1", "HOST: 239.255.255.250:1900", 'MAN: "ssdp:discover"', "MX: 2",
                       "ST: urn:lge-com:service:webos-second-screen:1", "", ""]).encode()
@@ -105,28 +105,45 @@ def find_mac(ip):
         return None
 
 
-async def pair(ip, key_file, make_client=real_client):
-    """Connects, and waits for the person to press Accept on the TV if it has not been asked before."""
+async def pair(ip, key_file, make_client=real_client, patient=True):
+    """Connects, and waits for the person to press Accept on the TV if it has not been asked before, or has forgotten it.
+    patient: whether to wait for a TV that is in standby or busy."""
     client = await make_client(ip, key_file)
+    known = client.is_registered()
+    await _connect(client, ip, patient)
+    try:
+        if known:
+            try:
+                await client.get_power_state()
+            except Exception as e:
+                if not key_refused(e):
+                    raise
+                print("The TV does not know this app any more.", flush=True)
+                await client.disconnect()
+                client.client_key = None  # the saved one stays until there is a new one
+                await _connect(client, ip, True)
+        if not client.is_registered():
+            raise RuntimeError("no key received")
+        return await TV._about(client)
+    finally:
+        await client.disconnect()
+
+
+async def _connect(client, ip, patient):
     if not client.is_registered():
         print(f"\n>>> Look at the TV and press ACCEPT with the remote. Waiting {PAIR_SECONDS} seconds.\n", flush=True)
-    for attempt in range(BUSY_RETRIES + 1):
+    retries = BUSY_RETRIES if patient else 0
+    for attempt in range(retries + 1):
         try:
             await asyncio.wait_for(connect_new(client, ip), PAIR_SECONDS)
             break
         except Exception as e:
             if not closed_by_tv(e):
                 raise
-            if attempt == BUSY_RETRIES:
+            if attempt == retries:
                 raise RuntimeError("it is in standby or busy. Turn it on, wait two minutes") from None
             print(f"The TV is in standby or busy. Trying again in {BUSY_PAUSE} seconds…", flush=True)
             await asyncio.sleep(BUSY_PAUSE)
-    try:
-        if not client.is_registered():
-            raise RuntimeError("no key received")
-        return await TV._about(client)
-    finally:
-        await client.disconnect()
 
 
 def setup(ip=None, mac=None, name=None, every=False, search=find, mac_of=find_mac, make_client=real_client,
@@ -160,7 +177,8 @@ def add(ip, mac, name, mac_of, make_client, answers):
     config.data_dir().mkdir(parents=True, exist_ok=True)
     key_file = config.data_dir() / "keys.sqlite"
     try:
-        info = asyncio.run(pair(ip, key_file, make_client))
+        # One that is in the list already must not keep the page waiting: it only has to be asked whether it knows us.
+        info = asyncio.run(pair(ip, key_file, make_client, patient=not config.has_tv(ip)))
     except asyncio.TimeoutError:
         print("Nobody accepted the request on the TV in time. Run the same command again.")
         return 2

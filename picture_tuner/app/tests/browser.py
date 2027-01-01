@@ -1,5 +1,6 @@
 """The page in a real browser, with two pretend TVs: python -m unittest tests.browser
 Needs playwright and its Chromium; CHROMIUM names another one. SHOTS is a folder for pictures of every page."""
+import asyncio
 import os
 import threading
 import unittest
@@ -186,6 +187,67 @@ class PhoneTest(PageCase):
         self.says("Profil gelöscht: Filmabend")
         self.assertEqual(card.get_by_role("button", name="Löschen").count(), 0)
 
+    def test_overwriting_is_asked_for_each_name(self):
+        name, card = self.page.get_by_label("Name des neuen Profils"), self.card("Meine Profile")
+        save = card.get_by_role("button", name="Speichern")
+        for one in ("Film", "Filmabend"):
+            name.fill(one)
+            save.click()
+            self.says("Profil gespeichert: " + one)
+            self.page.wait_for_function("!document.querySelector('.working')")
+        presets = self.home.app("tv1").presets
+        before = repr(presets.overview(self.client.slot() | {"pictureMode": self.client.mode}, []))
+        self.client.slot()["contrast"] = 33
+        name.fill("Film")
+        save.click()
+        ask = card.get_by_role("button", name="Überschreiben?")
+        self.assertEqual(ask.count(), 1)
+        name.press("End")
+        self.page.keyboard.type("abend")
+        self.assertEqual((name.input_value(), ask.count()), ("Filmabend", 0))
+        save.click()
+        self.assertEqual(ask.count(), 1)
+        self.client.slot()["contrast"] = "85"
+        self.assertEqual(repr(presets.overview(self.client.slot() | {"pictureMode": self.client.mode}, [])), before)
+
+    def test_fast_steps_on_a_slider(self):
+        sent, real = [], self.client.set_settings
+
+        async def slow(category, settings, current_app=None):
+            sent.extend(settings.values())
+            await asyncio.sleep(0.25)
+            await real(category, settings, current_app)
+        self.client.set_settings = slow
+        self.tab("Bild")
+        slider = self.page.get_by_role("slider", name="Schwarzwert")
+        slider.focus()
+        for n in range(1, 13):
+            self.page.keyboard.press("ArrowRight")
+            self.page.wait_for_timeout(60)
+            self.assertEqual(slider.input_value(), str(50 + n))  # never jumps back
+        self.says("Schwarzwert = 62")
+        self.page.wait_for_function("!document.querySelector('.working')")
+        self.assertEqual((slider.input_value(), str(self.client.slot()["brightness"])), ("62", "62"))
+        self.assertEqual(sent, sorted(sent))
+        self.assertLess(len(sent), 12)
+
+    def test_goes_on_after_a_right_click(self):
+        self.tab("Bild")
+        self.page.get_by_role("slider", name="Schwarzwert").click(button="right")
+        self.page.evaluate("dispatchEvent(new PointerEvent('pointerdown', {isPrimary: true, button: 0}))")
+        self.client.slot()["contrast"] = 12
+        self.shows("12", ".set:has([aria-label='Kontrast anpassen']) b")
+
+    def test_from_a_tv_that_is_off_to_one_that_is_on(self):
+        pick = self.page.locator(".top select")
+        self.client.on = self.client.connected = False
+        self.shows("Der TV ist aus")
+        pick.select_option("tv2")
+        self.shows("Game Console")
+        other = self.home.app("tv2").tv.fake
+        other.mode = "eco"
+        self.page.locator(".source").get_by_text("Autom. Energiesparen").first.wait_for(timeout=5000)
+
     def test_devices(self):
         self.tab("Geräte")
         self.shot("devices")
@@ -244,6 +306,17 @@ class PhoneTest(PageCase):
         self.says("Fertig: HDMI 2")
         self.tab("Geräte")
         self.shows("Anlage <b>")
+        self.tab("TV")
+        self.page.locator("select[aria-label=Modell]").select_option("CX")
+        self.says("Modell gespeichert")
+        self.tab("Geräte")
+        self.page.locator(".device", has_text="PC").click()
+        self.tab("TV")
+        self.page.locator("select[aria-label=Modell]").select_option("C5")
+        self.says("Modell gespeichert")
+        self.tab("Geräte")
+        self.page.locator(".device", has_text="PC").click()
+        self.shows("800 Nits (42–48″)")  # a bigger C5 has another peak, and this TV does not tell its size
         self.tab("TV")
         self.page.locator("select[aria-label=Modell]").select_option("CX")
         self.says("Modell gespeichert")
