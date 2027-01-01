@@ -1,6 +1,6 @@
 # Changelog
 
-## Next
+## 2027.1.1.4
 
 - **New page with four tabs:** Now, Picture, Devices and TV, instead of one very long page. On a computer the tabs are at the side and the cards in two columns.
 - **Now** says in one line whether the picture is right, with one button to apply the advice and one to undo it.
