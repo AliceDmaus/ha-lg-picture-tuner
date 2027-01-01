@@ -95,9 +95,10 @@ PATCHES = {
          "    def set_sound_mode(self, mode):\n"),
         ("def input_key(app):\n",
          "def input_row(i):\n"
-         '    """An HDMI input\'s name and icon; no icon is the standard one."""\n'
+         '    """An HDMI input\'s name, icon and whether a picture arrives; no icon is the standard one."""\n'
          '    icon = str(i.get("icon") or "").rsplit("/", 1)[-1].rsplit(".", 1)[0]\n'
-         '    return {"id": i["id"], "label": i.get("label") or "", "icon": "" if icon.upper().startswith("HDMI") else icon}\n\n\n'
+         '    return {"id": i["id"], "label": i.get("label") or "", "icon": "" if icon.upper().startswith("HDMI") else icon,\n'
+         '            "signal": i.get("hdmiSignalExist") is not False}  # older models may not tell\n\n\n'
          "def input_key(app):\n"),
     ],
     # Brightness and gamma follow the room, and values the guide also allows count as right.
@@ -137,13 +138,15 @@ PATCHES = {
          '            s["advice"] = {"values": recommend.advice(guide, picture), "undo": bool(self.undo.values(key)),\n'
          '                           "changed": [c for c in self.undo.changes(key) if str(picture.get(c[0])) == str(c[2])],\n'
          '                           "kind": dev["kind"], "mode": devices.best_mode(self.profile, dev, picture.get("pictureMode"))}\n'
-         '            if picture.get("pictureMode"):\n'
+         "            # Without a signal the TV shows a mode of its own, which says nothing about the device.\n"
+         '            dark = any(devices.input_id(i) == s["now"]["key"] and not i["signal"] for i in inputs)\n'
+         '            if picture.get("pictureMode") and not dark:\n'
          '                self.seen.note(s["now"]["key"], picture)\n'
          '            s["locked"] = self.locked\n'
          '            s["presets"] = self.presets.overview(picture, self.locked)\n'
          '            if picture.get("pictureMode"):\n'
          '                s["extras"] = extras.overview(self.sent, schema.signal(picture["pictureMode"]), self._year())\n'
-         '            s["devices"], s["size"] = self._overview(inputs, s["now"]["key"]), self._screen_size()\n'),
+         '            s["devices"], s["size"] = self._overview(inputs, s["now"]["key"], {} if dark else picture), self._screen_size()\n'),
         ("    def apply_advice(self):\n"
          "        self._identify()  # the page may be older than this server's start\n"
          "        with self._changing:\n"
@@ -218,13 +221,14 @@ PATCHES = {
          "    def _device(self, key, inputs):\n"
          "        found = next((i for i in inputs if devices.input_id(i) == key), None)\n"
          '        return devices.device(found, self.devices, self.model) if found else {"kind": "", "style": None}\n\n'
-         "    def _overview(self, inputs, now):\n"
+         "    def _overview(self, inputs, now, current):\n"
          '        """Every input with its device and, per kind of signal, what differed from the guide when last seen."""\n'
          "        rows = []\n"
          "        for i in inputs:\n"
          "            key, dev, signals = devices.input_id(i), devices.device(i, self.devices, self.model), []\n"
          '            for signal in ("sdr", "hdr", "dolby"):\n'
-         "                picture = self.seen.get(key, signal)\n"
+         '                on = key == now and current.get("pictureMode") and schema.signal(current["pictureMode"]) == signal\n'
+         "                picture = current if on else self.seen.get(key, signal)\n"
          '                if not picture and signal not in devices.SIGNALS.get(dev["kind"], ("sdr", "hdr")):\n'
          "                    continue\n"
          '                one = {"signal": signal, "seen": bool(picture)}\n'

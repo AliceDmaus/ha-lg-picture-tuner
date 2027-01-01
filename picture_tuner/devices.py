@@ -2,12 +2,15 @@
 import json
 import re
 import threading
+import time
 
 from . import schema
 
 KINDS = ("", "pc", "switch2", "ps5", "xbox", "console", "video")  # "": no advice of its own, not in the overview
 GAMING = ("pc", "switch2", "ps5", "xbox", "console")
 STYLES = ("film", "game")
+SETTLE = 8  # seconds a picture mode must last: while HDMI starts a new signal the TV is briefly in another one
+GAP = 15  # seconds without a reading, after which nobody knows what was on in between
 NAMES = (("switch2", r"switch"), ("ps5", r"ps ?[45]|playstation"), ("xbox", r"xbox"),
          ("video", r"shield|apple ?tv|fire ?tv|chromecast|google ?tv|roku|blu-?ray|stream"), ("pc", r"\bpc\b|computer"))
 ICONS = {"pc": "pc", "gameconsole": "console", "streamingbox": "video", "settopbox": "video", "satellite": "video",
@@ -65,6 +68,7 @@ class Seen:
 
     def __init__(self, path=None):
         self._path, self._lock, self._pictures = path, threading.Lock(), {}
+        self._on = self._since = self._last = None  # the input and mode on now, since when, and the last reading
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
             self._pictures = {k: dict(v) for k, v in data.items() if isinstance(v.get("pictureMode"), str)}
@@ -72,9 +76,15 @@ class Seen:
             pass  # missing or damaged: nothing seen yet
 
     def note(self, key, picture):
-        slot = f'{key}/{schema.signal(picture["pictureMode"])}'
+        """Remembers the picture; one in another mode than before only once that mode has lasted."""
+        mode, now = picture["pictureMode"], time.monotonic()
+        slot = f"{key}/{schema.signal(mode)}"
         with self._lock:
-            if self._pictures.get(slot) == picture:
+            if self._on != (key, mode) or now - self._last > GAP:
+                self._on, self._since = (key, mode), now
+            self._last = now
+            old = self._pictures.get(slot)
+            if old == picture or (not old or old["pictureMode"] != mode) and now - self._since < SETTLE:
                 return
             self._pictures[slot] = dict(picture)
             if self._path:

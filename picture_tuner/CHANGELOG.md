@@ -1,5 +1,9 @@
 # Changelog
 
+## 2027.1.1.3
+
+- My devices: the mark for SDR or HDR no longer turns orange because the TV was in another picture mode for a moment, as happens while the signal changes. A new mode counts once it has lasted eight seconds, and never while the device sends no picture. A wrong mark from before goes away the next time the device sends that signal.
+
 ## 2027.1.1.2
 
 - Game menu, AI and logo: the value sent last now stands next to the words "Sent last", not only at the slider.
