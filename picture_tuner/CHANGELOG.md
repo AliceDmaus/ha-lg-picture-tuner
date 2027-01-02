@@ -1,5 +1,10 @@
 # Changelog
 
+## 2027.1.2.2
+
+- The app now ends cleanly when Home Assistant stops or updates it. Until now the Supervisor log said that it "did not handle SIGTERM".
+- The TV address that was saved in the app's options until 2027.1.1.4 is removed when the app starts. The Supervisor log no longer repeats "Option 'tv_ip' does not exist in the schema". Your TVs stay connected.
+
 ## 2027.1.2.1
 
 - The app asks Home Assistant's Supervisor for the network through its new socket instead of over TCP, which Home Assistant will remove. It no longer gets a token for the Supervisor. Nothing changes on the page, and older Supervisor versions still work.

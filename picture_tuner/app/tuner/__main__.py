@@ -2,8 +2,10 @@
 import argparse
 import asyncio
 import logging
+import signal
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -114,6 +116,8 @@ def run(args):
         home = home_of(settings["tvs"])
     port = args.port or settings["port"]
     server = serve(home, port)
+    if not args.demo:
+        threading.Thread(target=supervisor.drop_old_options, daemon=True).start()
     log.info("The page is ready." if home.apps else "The page is ready. Connect your TV there.")
     try:
         server.serve_forever()
@@ -129,6 +133,8 @@ def main():
     parser.add_argument("--port", type=int, help="port for the page (default 8080)")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
+    # Home Assistant stops the app with SIGTERM and wants exit code 0.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     try:
         run(args)
     except config.ConfigError as e:

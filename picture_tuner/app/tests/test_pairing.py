@@ -3,7 +3,10 @@ import http.server
 import json
 import os
 import socket
+import signal
 import socketserver
+import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -255,11 +258,19 @@ class SupervisorTest(unittest.TestCase):
 
     def setUp(self):
         self.status, self.answer, self.asked = 200, {"data": {"interfaces": self.INTERFACES}}, []
+        self.posted = []
         test = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
                 test.asked.append((self.path, self.headers["Host"], self.headers["Authorization"]))
+                self.reply()
+
+            def do_POST(self):
+                test.posted.append((self.path, json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
+                self.reply()
+
+            def reply(self):
                 body = json.dumps(test.answer).encode()
                 self.send_response(test.status)
                 self.send_header("Content-Length", str(len(body)))
@@ -330,3 +341,30 @@ class SupervisorTest(unittest.TestCase):
     def test_outside_of_home_assistant(self):
         self.env()
         self.assertEqual(supervisor.addresses(), [])
+        supervisor.drop_old_options()
+
+    def test_the_old_option_is_removed_once(self):
+        self.env(SUPERVISOR_SOCKET=self.unix())
+        self.answer = {"data": {"options": {"tv_ip": "192.0.2.1"}}}
+        with self.assertLogs("tuner"):
+            supervisor.drop_old_options()
+        self.assertEqual(self.posted, [("/addons/self/options", {"options": {}})])
+        for options in ({}, None):
+            self.answer = {"data": {"options": options}}
+            supervisor.drop_old_options()
+        self.assertEqual(len(self.posted), 1)
+        self.status = 403
+        with self.assertLogs("tuner", "WARNING"):
+            supervisor.drop_old_options()
+
+
+class StopTest(unittest.TestCase):
+    def test_sigterm_ends_the_app_cleanly(self):
+        with socket.create_server(("127.0.0.1", 0)) as free:
+            port = free.getsockname()[1]
+        app = subprocess.Popen([sys.executable, "-m", "tuner", "--demo", "--port", str(port)], stderr=subprocess.PIPE, text=True)
+        self.addCleanup(app.stderr.close)
+        self.addCleanup(app.kill)
+        self.assertIn("The page is ready.", app.stderr.readline())
+        app.send_signal(signal.SIGTERM)
+        self.assertEqual(app.wait(10), 0)

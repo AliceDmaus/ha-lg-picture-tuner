@@ -9,6 +9,7 @@ import socket
 log = logging.getLogger("tuner")
 
 TIMEOUT = 10
+FAILED = (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError)
 
 
 class SocketConnection(http.client.HTTPConnection):
@@ -24,8 +25,8 @@ class SocketConnection(http.client.HTTPConnection):
         self.sock.connect(self.path)
 
 
-def ask(path):
-    """The "data" of the Supervisor's answer, None outside of Home Assistant."""
+def ask(path, send=None):
+    """The "data" of the Supervisor's answer, None outside of Home Assistant. With send, it is posted as JSON."""
     unix, token = os.environ.get("SUPERVISOR_SOCKET"), os.environ.get("SUPERVISOR_TOKEN")
     if unix:
         connection, headers = SocketConnection(unix), {}
@@ -34,7 +35,10 @@ def ask(path):
     else:
         return None
     try:
-        connection.request("GET", path, headers=headers)
+        if send is None:
+            connection.request("GET", path, headers=headers)
+        else:
+            connection.request("POST", path, json.dumps(send), {**headers, "Content-Type": "application/json"})
         reply = connection.getresponse()
         if reply.status != 200:
             raise OSError(f"{path}: {reply.status} {reply.reason}")
@@ -51,6 +55,17 @@ def addresses():
             return []
         all = [ipaddress.ip_interface(a).ip for i in network["interfaces"] for a in (i.get("ipv4") or {}).get("address") or []]
         return [str(ip) for ip in all if ip.is_private and not ip.is_loopback and not ip.is_link_local]
-    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError) as e:
+    except FAILED as e:
         log.warning("Home Assistant did not tell its network: %r", e)
         return []
+
+
+def drop_old_options():
+    """Until 2027.1.1.4 the TV's address was an option. The Supervisor keeps it and warns about it again and again, and
+    without any options left there is no form in which one could delete it."""
+    try:
+        if "tv_ip" in ((ask("/addons/self/info") or {}).get("options") or {}):
+            ask("/addons/self/options", {"options": {}})
+            log.info("Removed the TV address from the app's old options. The TV stays connected.")
+    except FAILED as e:
+        log.warning("The app's old options could not be removed: %r", e)
