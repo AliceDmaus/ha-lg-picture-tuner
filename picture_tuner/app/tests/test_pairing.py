@@ -1,7 +1,11 @@
 import asyncio
-import io
+import http.server
 import json
 import os
+import socket
+import socketserver
+import tempfile
+import threading
 import time
 import unittest
 from unittest import mock
@@ -22,7 +26,6 @@ class PairTest(unittest.TestCase):
     """The library's own client and key file, with a pretend TV at the other end."""
 
     def setUp(self):
-        import tempfile
         from pathlib import Path
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -246,15 +249,84 @@ class FindTest(unittest.TestCase):
                 mock.patch.object(pairing, "port_open", port_open):
             self.assertEqual(main.Links({}).find(["192.0.2.7", "198.51.100.5", "198.51.100.6"]), ["192.0.2.7", "198.51.100.5"])
 
-    def test_addresses_of_home_assistant(self):
-        def answer(data):
-            return mock.patch("urllib.request.urlopen", lambda *a, **k: io.BytesIO(json.dumps({"data": data}).encode()))
-        interfaces = [{"ipv4": {"address": ["192.168.1.5/24", "169.254.1.1/16"]}}, {"ipv4": None}, {"ipv4": {"address": ["8.8.8.8/24"]}}]
-        with mock.patch.dict(os.environ, {"SUPERVISOR_TOKEN": "t"}):
-            with answer({"interfaces": interfaces}):
-                self.assertEqual(supervisor.addresses(), ["192.168.1.5"])
-            with answer({}), self.assertLogs("tuner"):
+
+class SupervisorTest(unittest.TestCase):
+    INTERFACES = [{"ipv4": {"address": ["192.168.1.5/24", "169.254.1.1/16"]}}, {"ipv4": None}, {"ipv4": {"address": ["8.8.8.8/24"]}}]
+
+    def setUp(self):
+        self.status, self.answer, self.asked = 200, {"data": {"interfaces": self.INTERFACES}}, []
+        test = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                test.asked.append((self.path, self.headers["Host"], self.headers["Authorization"]))
+                body = json.dumps(test.answer).encode()
+                self.send_response(test.status)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+        self.handler = Handler
+
+    def serve(self, kind, address):
+        server = kind(address, self.handler)
+        threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return server
+
+    def env(self, **names):
+        patch = mock.patch.dict(os.environ, names)
+        patch.start()
+        self.addCleanup(patch.stop)
+        for name in {"SUPERVISOR_SOCKET", "SUPERVISOR_TOKEN"} - set(names):
+            os.environ.pop(name, None)
+
+    def unix(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        path = folder.name + "/supervisor.sock"
+
+        class Server(socketserver.ThreadingUnixStreamServer):
+            def get_request(self):
+                return super().get_request()[0], ("socket", 0)
+        self.serve(Server, path)
+        return path
+
+    def test_through_the_socket_without_a_token(self):
+        self.env(SUPERVISOR_SOCKET=self.unix())
+        self.assertEqual(supervisor.addresses(), ["192.168.1.5"])
+        self.assertEqual(self.asked, [("/network/info", "localhost", None)])
+
+    def test_the_socket_comes_before_the_token(self):
+        self.env(SUPERVISOR_SOCKET=self.unix(), SUPERVISOR_TOKEN="t")
+        with mock.patch("socket.create_connection", side_effect=AssertionError("asked over TCP")):
+            self.assertEqual(supervisor.addresses(), ["192.168.1.5"])
+
+    def test_an_older_supervisor_is_asked_with_the_token(self):
+        port = self.serve(http.server.ThreadingHTTPServer, ("127.0.0.1", 0)).server_port
+        self.env(SUPERVISOR_TOKEN="t")
+        connect, to = socket.create_connection, []
+
+        def create(address, *args, **kwargs):
+            to.append(address)
+            return connect(("127.0.0.1", port), *args, **kwargs)
+        with mock.patch("socket.create_connection", create):
+            self.assertEqual(supervisor.addresses(), ["192.168.1.5"])
+        self.assertEqual(to, [("supervisor", 80)])
+        self.assertEqual(self.asked, [("/network/info", "supervisor", "Bearer t")])
+
+    def test_no_useful_answer(self):
+        self.env(SUPERVISOR_SOCKET=self.unix())
+        for self.status, self.answer in ((200, {"data": {}}), (403, {"data": {"interfaces": self.INTERFACES}})):
+            with self.assertLogs("tuner"):
                 self.assertEqual(supervisor.addresses(), [])
-        with mock.patch.dict(os.environ):
-            os.environ.pop("SUPERVISOR_TOKEN", None)
+        self.env(SUPERVISOR_SOCKET="/nowhere/supervisor.sock")
+        with self.assertLogs("tuner"):
             self.assertEqual(supervisor.addresses(), [])
+
+    def test_outside_of_home_assistant(self):
+        self.env()
+        self.assertEqual(supervisor.addresses(), [])

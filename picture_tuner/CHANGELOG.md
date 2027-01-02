@@ -1,5 +1,9 @@
 # Changelog
 
+## 2027.1.2.1
+
+- The app asks Home Assistant's Supervisor for the network through its new socket instead of over TCP, which Home Assistant will remove. It no longer gets a token for the Supervisor. Nothing changes on the page, and older Supervisor versions still work.
+
 ## 2027.1.1.5
 
 - **Connect your TV on the page itself:** search for it or enter its address, and accept the request on the TV. The address in the app's **Configuration** tab is gone; a TV that is connected already stays.

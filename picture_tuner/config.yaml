@@ -19,3 +19,5 @@ panel_title: TV Picture
 panel_admin: true
 # Only to ask in which network Home Assistant is, to search a TV there.
 hassio_api: true
+# It is asked through the socket in the container. Supervisor before 2026.11.1 ignores this line and still gives a token.
+supervisor_api_tcp: false
